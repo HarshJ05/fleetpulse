@@ -5,8 +5,10 @@ import L from 'leaflet';
 import { MapContainer, Marker, TileLayer, Polyline, CircleMarker, Tooltip, useMap } from 'react-leaflet';
 
 const ANN_ARBOR = [42.275, -83.735];
-const TILES = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
-const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// Esri's light grey canvas: free, no API key, and quiet enough for coloured markers to stand out
+const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}';
+const LABELS = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}';
+const ATTRIBUTION = 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
 
 const iconCache = new Map();
 function vehicleIcon(state, selected) {
@@ -54,7 +56,8 @@ function FitBounds({ points }) {
 export function LiveMap({ vehicles, selectedId, onSelect, flyTarget }) {
   return (
     <MapContainer center={ANN_ARBOR} zoom={12} className="map" preferCanvas={false} aria-label="Live map of vehicles">
-      <TileLayer url={TILES} attribution={ATTRIBUTION} />
+      <TileLayer url={TILES} attribution={ATTRIBUTION} maxZoom={16} />
+      <TileLayer url={LABELS} maxZoom={16} />
       <ZoomGuard />
       <FlyTo target={flyTarget} />
       {vehicles.map((v) => (
@@ -78,7 +81,8 @@ export function TripMap({ points, cursor }) {
   const current = points[cursor];
   return (
     <MapContainer center={line[0] || ANN_ARBOR} zoom={13} className="map" aria-label="Map of the trip route">
-      <TileLayer url={TILES} attribution={ATTRIBUTION} />
+      <TileLayer url={TILES} attribution={ATTRIBUTION} maxZoom={16} />
+      <TileLayer url={LABELS} maxZoom={16} />
       <FitBounds points={line} />
       <Polyline positions={line} pathOptions={{ color: '#24557f', weight: 4, opacity: 0.85 }} />
       {line.length > 0 && <CircleMarker center={line[0]} radius={6} pathOptions={{ color: '#fff', weight: 2, fillColor: '#1e8e3e', fillOpacity: 1 }}><Tooltip>Start</Tooltip></CircleMarker>}

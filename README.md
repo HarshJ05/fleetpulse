@@ -97,4 +97,4 @@ GUIDE.md                 plain-language walkthrough of how everything works
 
 ## Data and credits
 
-Vehicle Energy Dataset (VED): G. S. Oh, D. J. LeBlanc, H. Peng, *IEEE T-ITS*, 2020 ([github.com/gsoh/VED](https://github.com/gsoh/VED), Apache-2.0). It covers 1 Nov – 26 Dec 2017. Fuel for petrol cars is estimated from the mass-air-flow sensor where the logger did not record fuel rate. Map tiles © OpenStreetMap contributors © CARTO.
+Vehicle Energy Dataset (VED): G. S. Oh, D. J. LeBlanc, H. Peng, *IEEE T-ITS*, 2020 ([github.com/gsoh/VED](https://github.com/gsoh/VED), Apache-2.0). It covers 1 Nov – 26 Dec 2017. Fuel for petrol cars is estimated from the mass-air-flow sensor where the logger did not record fuel rate. Map tiles © Esri, © OpenStreetMap contributors.

@@ -40,7 +40,7 @@ The 64 px band at the top of every page has one cell per live vehicle: green whe
 - With `prefers-reduced-motion`, all movement is removed and only the colour transitions remain.
 
 ## Components
-Rail nav (the active item is inverted), andon strip, panels with a head and body, KPI row, data table and virtual table (sortable headers with `aria-sort`), badges (run/call/stop/standby/plain), segmented tabs (`aria-pressed`), buttons (default/primary/ghost), inputs and selects, chips (Ask examples), telemetry grid (`dl`), alert list, jump list (trip brakes), maps (Carto light tiles, square markers with white borders), and Recharts with Fira Code ticks and #E6EBEF grid lines.
+Rail nav (the active item is inverted), andon strip, panels with a head and body, KPI row, data table and virtual table (sortable headers with `aria-sort`), badges (run/call/stop/standby/plain), segmented tabs (`aria-pressed`), buttons (default/primary/ghost), inputs and selects, chips (Ask examples), telemetry grid (`dl`), alert list, jump list (trip brakes), maps (Esri light grey tiles, square markers with white borders), and Recharts with Fira Code ticks and #E6EBEF grid lines.
 
 ## Browser surfaces
 The selection colour is #CFE0F1, the focus ring is a 2 px #2F7BD1 outline with a 2 px offset, scrollbars are thin #BFC9D2, link underlines are offset 3 px, and the theme colour is the rail blue.
