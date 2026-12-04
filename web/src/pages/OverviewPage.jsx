@@ -1,45 +1,12 @@
-import { useState } from 'react';
-import { Gauge } from 'lucide-react';
-import { api, useOverview } from '../api.js';
+import { Link } from 'react-router-dom';
+import { useOverview } from '../api.js';
+import ErrorBox from '../components/ErrorBox.jsx';
 import { BarSeries, LineSeries } from '../components/Charts.jsx';
 import { fmt, fmtDate } from '../format.js';
 
-function Benchmark() {
-  const [state, setState] = useState({ status: 'idle' });
-  const run = async () => {
-    setState({ status: 'loading' });
-    try { setState({ status: 'done', data: await api('/benchmark') }); } catch (e) { setState({ status: 'error', error: e.message }); }
-  };
-  const d = state.data;
-  return (
-    <section className="panel" aria-labelledby="bench-title">
-      <div className="panel-head">
-        <div>
-          <h2 id="bench-title">Under the hood: why this page is fast</h2>
-          <p className="small muted">The daily chart above can be computed from all 4.4M raw readings, or from <code>fleet_daily</code>, a table that a ClickHouse materialized view keeps up to date on every insert.</p>
-        </div>
-        <button type="button" className="btn primary" onClick={run} disabled={state.status === 'loading'}>
-          <Gauge size={15} /> {state.status === 'loading' ? 'Running 10 queries…' : 'Run benchmark'}
-        </button>
-      </div>
-      {state.status === 'error' && <div className="panel-body"><div className="error-box">{state.error}</div></div>}
-      {d && (
-        <table className="table">
-          <thead><tr><th>Same report from</th><th className="r">Rows read</th><th className="r">Median time (5 runs)</th></tr></thead>
-          <tbody>
-            <tr><td>Raw readings table</td><td className="r num">{fmt(d.raw.read_rows)}</td><td className="r num">{fmt(d.raw.median_ms, 1)} ms</td></tr>
-            <tr><td>Materialized view (<code>fleet_daily</code>)</td><td className="r num">{fmt(d.materialized.read_rows)}</td><td className="r num">{fmt(d.materialized.median_ms, 1)} ms</td></tr>
-            <tr><td><b style={{ fontWeight: 600 }}>Difference</b></td><td className="r num"><b style={{ fontWeight: 600 }}>{fmt(d.rows_ratio)}× fewer rows</b></td><td className="r num"><b style={{ fontWeight: 600 }}>{fmt(d.speedup, 1)}× faster</b></td></tr>
-          </tbody>
-        </table>
-      )}
-    </section>
-  );
-}
-
 export default function OverviewPage() {
-  const { data, isLoading, isError, error } = useOverview();
-  if (isError) return <div className="page"><div className="error-box">Could not load the overview: {error.message}</div></div>;
+  const { data, isLoading, isError, error, refetch } = useOverview();
+  if (isError) return <div className="page"><ErrorBox what="the overview" error={error} onRetry={refetch} /></div>;
   const t = data?.totals;
   return (
     <div className="page">
@@ -48,19 +15,20 @@ export default function OverviewPage() {
           <h1>Fleet overview</h1>
           <p>{t ? `${fmtDate(t.first_day)} – ${fmtDate(t.last_day)} 2017 · real OBD-II logs` : 'Loading…'}</p>
         </div>
-        {data && <span className="badge plain">Loaded in <span className="num">{data.query_ms}</span> ms</span>}
       </div>
 
       {isLoading ? <div className="skeleton" style={{ height: 74 }} /> : (
-        <div className="kpis">
-          <div className="kpi"><span className="label">Vehicles</span><span className="value">{fmt(t.vehicles)}</span><span className="sub">ICE, hybrid, plug-in, EV</span></div>
-          <div className="kpi"><span className="label">Trips</span><span className="value">{fmt(t.trips)}</span><span className="sub">8 weeks</span></div>
-          <div className="kpi"><span className="label">Sensor readings</span><span className="value">{fmt(t.readings / 1e6, 2)}M</span><span className="sub">about 1 per second</span></div>
-          <div className="kpi"><span className="label">Distance</span><span className="value">{fmt(t.km)} km</span><span className="sub">all vehicles</span></div>
-          <div className="kpi"><span className="label">Fuel used</span><span className="value">{fmt(t.fuel_l)} L</span><span className="sub">logged or estimated</span></div>
-          <div className="kpi"><span className="label">Idle time</span><span className="value">{fmt(t.idle_hours)} h</span><span className="sub">engine on, not moving</span></div>
-          <div className="kpi"><span className="label">Harsh brakes</span><span className="value">{fmt(t.harsh_brakes)}</span><span className="sub">≥ 15 km/h per second</span></div>
-        </div>
+        <section className="panel ledger" aria-label="Fleet totals">
+          <p className="ledger-lede">
+            <span className="num">{fmt(t.vehicles)}</span> vehicles made <span className="num">{fmt(t.trips)}</span> trips and drove{' '}
+            <span className="num">{fmt(t.km)} km</span>, burning <span className="num">{fmt(t.fuel_l)} L</span> of fuel.
+            Engines idled for <span className="num">{fmt(t.idle_hours)} h</span> and drivers braked hard <span className="num">{fmt(t.harsh_brakes)}</span> times.
+          </p>
+          <p className="small muted">
+            From <span className="num">{fmt(t.readings)}</span> sensor readings, about one per second while driving. Fuel is logged or estimated from air flow.
+            A harsh brake is slowing down faster than 15 km/h per second. <Link to="/how-its-built">How this is computed</Link>
+          </p>
+        </section>
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 16 }}>
@@ -70,7 +38,7 @@ export default function OverviewPage() {
         </section>
         <section className="panel">
           <div className="panel-head"><h2>Harsh brakes per day</h2><span className="small muted">events</span></div>
-          <div className="panel-body">{data ? <BarSeries data={data.daily} x="day" y="harsh_brakes" name="Harsh brakes" color="#c62828" xFormat={fmtDate} /> : <div className="skeleton" style={{ height: 240 }} />}</div>
+          <div className="panel-body">{data ? <BarSeries data={data.daily} x="day" y="harsh_brakes" name="Harsh brakes" color="#4a5b6b" xFormat={fmtDate} /> : <div className="skeleton" style={{ height: 240 }} />}</div>
         </section>
       </div>
 
@@ -97,7 +65,6 @@ export default function OverviewPage() {
         )}
       </section>
 
-      <Benchmark />
     </div>
   );
 }

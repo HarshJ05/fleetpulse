@@ -19,7 +19,7 @@ A fleet operations manager uses a desktop monitor in an office, in daylight, all
 | Andon: stop | `--stop` | #C62828 (soft #FBE4E4) |
 | Andon: standby | `--standby` | #8796A5 |
 
-Signal colours appear **only** where they mean state: strip cells, map markers, badges, the brake marks and the speeding line. Amber and red states also carry a corner notch, so state is never colour alone.
+Signal colours appear **only** where they mean state: strip cells, map markers, badges, the brake marks and the speeding line. State is never colour alone: in the strip, idling cells carry a corner notch and alert cells a diagonal hazard hatch; on the map, driving is a square, idling a circle, parked a small square and an alert a diamond. Chart series use ink and steel blue, never the signal colours.
 
 ## Type
 - **Fira Sans** 400/500/600 for all UI text. One family, fixed rem scale: 12 / 13 / 14 / 16 / 20 / 24.
@@ -31,12 +31,12 @@ Signal colours appear **only** where they mean state: strip cells, map markers, 
 - Dense app shell: 208 px rail, 64 px status strip, then the work area. Tables use 36 px rows. KPIs share one bordered row, with hairline dividers between them instead of separate cards.
 
 ## Signature move: the andon strip
-The 64 px band at the top of every page has one cell per live vehicle: green when driving, amber (notched) when idling, outlined grey when parked, red (notched) when the vehicle's current trip broke a rule. The tally counts sit on the left and a "Replaying real trips · Nov 2017" tag on the right. A cell fades colour over 200 ms, lifts 1 px on hover (fine pointers only) and scales to 0.94 on press. Clicking a cell selects the vehicle on the Live map.
+The 64 px band at the top of every page has one cell per live vehicle: green when driving, amber (notched) when idling, outlined grey when parked, red (notched) when the vehicle's current trip broke a rule. The tally counts sit on the left; on the right, the replay clock shows where the 60-minute loop of Nov–Dec 2017 trips is (`33:21 /60:00`). There is no pulsing dot. A cell fades colour over 200 ms, lifts 1 px on hover (fine pointers only) and scales to 0.94 on press. Clicking a cell selects the vehicle on the Live map.
 
 ## Motion
 - 150–200 ms colour/background transitions with `cubic-bezier(0.23, 1, 0.32, 1)`. Buttons scale to 0.97 on press.
 - Map markers glide linearly between the 2 s updates (1.9 s transform). The glide is disabled during zoom.
-- The live dot pulses, and skeletons shimmer while loading.
+- Skeletons shimmer while loading. Nothing pulses.
 - With `prefers-reduced-motion`, all movement is removed and only the colour transitions remain.
 
 ## Components
@@ -44,3 +44,10 @@ Rail nav (the active item is inverted), andon strip, panels with a head and body
 
 ## Browser surfaces
 The selection colour is #CFE0F1, the focus ring is a 2 px #2F7BD1 outline with a 2 px offset, scrollbars are thin #BFC9D2, link underlines are offset 3 px, and the theme colour is the rail blue.
+
+## Screens added after the first critique
+- **Needs attention now** (Live side panel): one row per vehicle whose current replayed trip broke a rule, with a diamond chip.
+- **How it's built** (`/how-its-built`): all engineering detail and the benchmark live here, never on the operator screens.
+- **Ask** is a query console: a `?` prompt bar with a Run button and a numbered list of questions to try. No chat bubbles or pill chips.
+- **Overview** opens with one written sentence of fleet totals in Fira Code figures instead of a row of KPI tiles.
+- Below 900 px, tables become stacked cards with a sort select, and the navigation becomes a labelled bottom tab bar.

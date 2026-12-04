@@ -8,21 +8,31 @@ import { STATUS_LABEL } from '../format.js';
 export function useLiveFleet() {
   const live = useLive();
   const alerts = useAlerts('open');
-  const alertTrips = useMemo(
-    () => new Set((alerts.data?.alerts || []).map((a) => `${a.veh_id}:${a.trip}`)),
-    [alerts.data],
-  );
+  // Which open alerts belong to the trip each vehicle is replaying right now
+  const alertsByTrip = useMemo(() => {
+    const m = new Map();
+    for (const a of alerts.data?.alerts || []) {
+      const k = `${a.veh_id}:${a.trip}`;
+      m.set(k, [...(m.get(k) || []), a]);
+    }
+    return m;
+  }, [alerts.data]);
   const vehicles = useMemo(
     () => (live.data?.vehicles || [])
-      .map((v) => ({ ...v, alert: alertTrips.has(`${v.veh_id}:${v.trip}`) }))
+      .map((v) => {
+        const tripAlerts = alertsByTrip.get(`${v.veh_id}:${v.trip}`) || [];
+        return { ...v, alert: tripAlerts.length > 0, alerts: tripAlerts };
+      })
       .sort((a, b) => a.veh_id - b.veh_id),
-    [live.data, alertTrips],
+    [live.data, alertsByTrip],
   );
   return { ...live, vehicles };
 }
 
+const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
+
 export default function AndonStrip() {
-  const { vehicles, isLoading, isError } = useLiveFleet();
+  const { vehicles, isLoading, isError, data } = useLiveFleet();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const selected = Number(params.get('v'));
@@ -36,7 +46,7 @@ export default function AndonStrip() {
         <div className="tally"><b>{tally.driving}</b><span><i className="dot" style={{ background: 'var(--run)' }} />Driving</span></div>
         <div className="tally"><b>{tally.idling}</b><span><i className="dot" style={{ background: 'var(--call)' }} />Idling</span></div>
         <div className="tally"><b>{tally.parked}</b><span><i className="dot" style={{ background: 'var(--standby)' }} />Parked</span></div>
-        <div className="tally"><b>{tally.alert}</b><span><i className="dot" style={{ background: 'var(--stop)' }} />On alert trip</span></div>
+        <div className="tally"><b>{tally.alert}</b><span><i className="dot stop" />Alert</span></div>
       </div>
       <div className="strip-cells" role="group" aria-label="Vehicles, one light each">
         {isLoading && Array.from({ length: 60 }, (_, i) => <span key={i} className="cell skeleton" />)}
@@ -54,9 +64,10 @@ export default function AndonStrip() {
           />
         ))}
       </div>
-      <span className="replay-tag" title="Real trips recorded in Nov 2017, replayed on a 60-minute loop">
-        <i className="pulse" aria-hidden="true" />
-        {isError ? 'Live feed unavailable' : 'Replaying real trips · Nov 2017'}
+      <span className="replay-tag" title="Real trips recorded in Ann Arbor, Michigan between 1 Nov and 26 Dec 2017, replayed on a 60-minute loop">
+        {isError ? 'Live feed unavailable' : (
+          <>Replay of Nov–Dec 2017 trips <span className="num">{data ? mmss(data.loop_ms) : '0:00'}</span><span className="muted">/60:00</span></>
+        )}
       </span>
     </header>
   );

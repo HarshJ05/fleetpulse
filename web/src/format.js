@@ -21,5 +21,5 @@ export const STATUS_LABEL = { driving: 'Driving', idling: 'Idling', parked: 'Par
 export function alertValue(a) {
   if (a.rule_key === 'speeding') return `${fmt(a.value)} km/h`;
   if (a.rule_key === 'idling') return `${fmt(a.value / 60, 1)} min idle`;
-  return `${fmt(a.value)} hard stops`;
+  return `${fmt(a.value)} harsh brakes`;
 }

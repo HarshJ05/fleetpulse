@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { useTrips } from '../api.js';
 import VirtualTable from '../components/VirtualTable.jsx';
+import ErrorBox from '../components/ErrorBox.jsx';
 import { fmt, fmtDateTime, RULE_LABEL, RULE_TONE } from '../format.js';
 
 export function FlagBadges({ flags }) {
@@ -12,18 +13,18 @@ export function FlagBadges({ flags }) {
 
 const COLUMNS = [
   { key: 'started_at', label: 'Started (UTC)', width: '150px', render: (r) => fmtDateTime(r.started_at), num: true },
-  { key: 'name', label: 'Vehicle', width: '110px', sortValue: (r) => r.veh_id },
-  { key: 'powertrain', label: 'Type', width: '70px' },
+  { key: 'name', label: 'Vehicle', width: '110px', sortValue: (r) => r.veh_id, hideInCard: true },
+  { key: 'powertrain', label: 'Type', width: '70px', hideInCard: true },
   { key: 'km', label: 'Distance', width: '100px', align: 'right', render: (r) => `${fmt(r.km, 1)} km` },
   { key: 'minutes', label: 'Driving', width: '90px', align: 'right', render: (r) => `${fmt(r.minutes)} min` },
   { key: 'max_speed', label: 'Top speed', width: '100px', align: 'right', render: (r) => `${fmt(r.max_speed)} km/h` },
   { key: 'idle_s', label: 'Idle', width: '80px', align: 'right', render: (r) => `${fmt(r.idle_s / 60, 1)} min` },
-  { key: 'harsh_brakes', label: 'Hard stops', width: '100px', align: 'right' },
-  { key: 'flags', label: 'Alerts', width: 'minmax(200px, 1fr)', sortValue: (r) => r.flags.length, render: (r) => <FlagBadges flags={r.flags} /> },
+  { key: 'harsh_brakes', label: 'Harsh brakes', width: '110px', align: 'right' },
+  { key: 'flags', label: 'Alerts', width: 'minmax(200px, 1fr)', sortValue: (r) => r.flags.length, render: (r) => <FlagBadges flags={r.flags} />, hideInCard: true },
 ];
 
 export default function TripsPage() {
-  const { data, isLoading, isError, error } = useTrips();
+  const { data, isLoading, isError, error, refetch } = useTrips();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [params, setParams] = useSearchParams();
@@ -63,7 +64,7 @@ export default function TripsPage() {
           </select>
           <span className="grow" />
         </div>
-        {isError && <div className="panel-body"><div className="error-box">Could not load trips: {error.message}</div></div>}
+        {isError && <div className="panel-body"><ErrorBox what="trips" error={error} onRetry={refetch} /></div>}
         {isLoading ? <div className="panel-body"><div className="skeleton" style={{ height: 480 }} /></div> : (
           <VirtualTable
             columns={COLUMNS}
@@ -72,6 +73,7 @@ export default function TripsPage() {
             initialSort={{ key: 'started_at', dir: 'desc' }}
             height="calc(100vh - 300px)"
             onRowClick={(r) => navigate(`/trips/${r.veh_id}/${r.trip}`)}
+            cardTitle={(r) => <>{r.name} <span className="muted small">{r.powertrain}</span> <FlagBadges flags={r.flags} /></>}
           />
         )}
       </section>

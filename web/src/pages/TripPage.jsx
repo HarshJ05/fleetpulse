@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Pause, Play, RotateCcw } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { useRules, useTrip } from '../api.js';
+import { useAlerts, useRules, useTrip } from '../api.js';
+import ErrorBox from '../components/ErrorBox.jsx';
+import { AckControl, Toast, useToast } from './AlertsPage.jsx';
 import { TripMap } from '../components/FleetMap.jsx';
-import { FlagBadges } from './TripsPage.jsx';
-import { fmt, fmtDateTime, fmtDuration, fmtTime } from '../format.js';
+import { alertValue, fmt, fmtDateTime, fmtDuration, fmtTime, RULE_TONE } from '../format.js';
 
 const SPEEDS = [10, 30, 60];
 const axis = { fontSize: 11, fill: '#4a5b6b', fontFamily: 'Fira Code, monospace' };
@@ -42,8 +43,12 @@ function usePlayback(points) {
 
 export default function TripPage() {
   const { vehId, trip } = useParams();
-  const { data, isLoading, isError, error } = useTrip(vehId, trip);
+  const { data, isLoading, isError, error, refetch } = useTrip(vehId, trip);
   const rules = useRules();
+  const allAlerts = useAlerts('all');
+  const [search] = useSearchParams();
+  const { toast, notify, close } = useToast();
+  const tripAlerts = (allAlerts.data?.alerts || []).filter((a) => a.veh_id === Number(vehId) && a.trip === Number(trip));
   const speedLimit = rules.data?.rules.find((r) => r.key === 'speeding')?.threshold;
 
   const points = useMemo(() => {
@@ -54,7 +59,7 @@ export default function TripPage() {
   const brakes = useMemo(() => points.filter((p) => p.harsh_brake === 1), [points]);
   const { cursor, setCursor, playing, setPlaying, speed, setSpeed } = usePlayback(points);
 
-  if (isError) return <div className="page"><Link to="/trips" className="btn ghost"><ArrowLeft size={15} /> Trips</Link><div className="error-box">{error.message}</div></div>;
+  if (isError) return <div className="page"><Link to="/trips" className="btn ghost"><ArrowLeft size={15} /> Trips</Link><ErrorBox what="this trip" error={error} onRetry={refetch} /></div>;
   if (isLoading) return <div className="page"><div className="skeleton" style={{ height: 30, width: 300 }} /><div className="skeleton" style={{ height: 480 }} /></div>;
 
   const s = data.summary;
@@ -69,18 +74,27 @@ export default function TripPage() {
           <h1 style={{ marginTop: 4 }}>{data.vehicle?.name || `Unit ${vehId}`} · trip <span className="num">{trip}</span></h1>
           <p>{fmtDateTime(s.started_at)} UTC · {data.vehicle?.powertrain} {data.vehicle?.vehicle_class?.toLowerCase()} · {fmt(data.total_points)} readings</p>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          {s.flags.length > 0 && <FlagBadges flags={s.flags} />}
-          <Link to={`/vehicles/${vehId}`} className="btn">Vehicle history</Link>
-        </div>
+        <Link to={`/vehicles/${vehId}`} className="btn">Vehicle history</Link>
       </div>
+
+      {tripAlerts.length > 0 && (
+        <section className="panel trip-alerts" aria-label="Alerts on this trip">
+          {tripAlerts.map((a) => (
+            <div key={a.id} className={`trip-alert${search.get('alert') === a.rule_key ? ' focus' : ''}`}>
+              <span className={`badge ${RULE_TONE[a.rule_key]}`}>{a.rule_label}</span>
+              <span><b className="num">{alertValue(a)}</b> <span className="muted small">rule: over {a.rule_key === 'idling' ? `${fmt(a.threshold / 60)} min` : `${fmt(a.threshold)}`}</span></span>
+              <AckControl alert={a} onDone={notify} />
+            </div>
+          ))}
+        </section>
+      )}
 
       <div className="kpis">
         <div className="kpi"><span className="label">Distance</span><span className="value">{fmt(s.km, 1)} km</span></div>
         <div className="kpi"><span className="label">Driving time</span><span className="value">{fmtDuration(s.minutes * 60)}</span></div>
         <div className="kpi"><span className="label">Top speed</span><span className="value">{fmt(s.max_speed)} km/h</span></div>
         <div className="kpi"><span className="label">Idle</span><span className="value">{fmt(s.idle_s / 60, 1)} min</span></div>
-        <div className="kpi"><span className="label">Hard stops</span><span className="value">{fmt(s.harsh_brakes)}</span></div>
+        <div className="kpi"><span className="label">Harsh brakes</span><span className="value">{fmt(s.harsh_brakes)}</span></div>
         <div className="kpi"><span className="label">Fuel</span><span className="value">{fmt(s.fuel_l, 2)} L</span></div>
       </div>
 
@@ -105,7 +119,7 @@ export default function TripPage() {
               <input id="scrub" type="range" min={0} max={points.length - 1} value={cursor} onChange={(e) => { setPlaying(false); setCursor(Number(e.target.value)); }} style={{ flex: 1, accentColor: 'var(--action)' }} />
               <span className="num small">{mmss(current.t)} / {mmss(duration)}</span>
             </div>
-            <dl className="telemetry" style={{ margin: 0, border: '1px solid var(--line)', borderRadius: 6 }}>
+            <dl className="telemetry flat">
               <div><dt>Time (UTC)</dt><dd className="small">{fmtTime(current.ts)}</dd></div>
               <div><dt>Speed</dt><dd>{fmt(current.speed_kmh)} <span className="small muted">km/h</span></dd></div>
               <div><dt>Engine</dt><dd>{fmt(current.rpm)} <span className="small muted">rpm</span></dd></div>
@@ -140,8 +154,8 @@ export default function TripPage() {
             <LineChart data={points} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}
               onClick={(e) => { if (e?.activeTooltipIndex != null) { setPlaying(false); setCursor(Number(e.activeTooltipIndex)); } }}>
               <CartesianGrid stroke="#e6ebef" vertical={false} />
-              <XAxis dataKey="t" type="number" domain={[0, duration]} tickFormatter={mmss} tick={axis} tickLine={false} axisLine={{ stroke: '#bfc9d2' }} />
-              <YAxis tick={axis} axisLine={false} tickLine={false} unit=" km/h" width={72} />
+              <XAxis dataKey="t" type="number" domain={[0, duration]} allowDataOverflow tickFormatter={mmss} tick={axis} tickLine={false} axisLine={{ stroke: '#bfc9d2' }} />
+              <YAxis tick={axis} axisLine={false} tickLine={false} unit=" km/h" width={72} domain={[0, (dataMax) => Math.ceil((Math.max(dataMax, speedLimit || 0) + 10) / 10) * 10]} />
               <Tooltip labelFormatter={(t) => `+${mmss(t)}`} formatter={(v) => [`${v} km/h`, 'Speed']} contentStyle={{ border: '1px solid #d9e0e6', borderRadius: 6, fontSize: 12 }} />
               {speedLimit && <ReferenceLine y={speedLimit} stroke="#c62828" strokeDasharray="4 3" />}
               <Line dataKey="speed_kmh" stroke="#24557f" strokeWidth={1.8} dot={false} isAnimationActive={false} />
@@ -151,6 +165,7 @@ export default function TripPage() {
           </ResponsiveContainer>
         </div>
       </section>
+      <Toast toast={toast} onClose={close} />
     </div>
   );
 }

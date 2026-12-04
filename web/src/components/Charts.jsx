@@ -11,14 +11,14 @@ const tooltip = {
 export function LineSeries({ data, x, series, height = 240, xFormat, yUnit, refLine }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: -8 }}>
+      <LineChart data={data} margin={{ top: 8, right: 24, bottom: 0, left: -8 }}>
         <CartesianGrid {...grid} />
-        <XAxis dataKey={x} tick={axis} tickFormatter={xFormat} minTickGap={24} axisLine={{ stroke: '#bfc9d2' }} tickLine={false} />
+        <XAxis dataKey={x} tick={axis} tickFormatter={xFormat} minTickGap={32} interval="preserveStartEnd" axisLine={{ stroke: '#bfc9d2' }} tickLine={false} />
         <YAxis tick={axis} axisLine={false} tickLine={false} unit={yUnit} width={56} />
         <Tooltip {...tooltip} labelFormatter={xFormat} />
         {refLine && <ReferenceLine y={refLine.y} stroke="#c62828" strokeDasharray="4 3" label={{ value: refLine.label, fontSize: 11, fill: '#9a1c1c', position: 'insideTopRight' }} />}
         {series.map((s) => (
-          <Line key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2} dot={false} isAnimationActive={false} />
+          <Line key={s.key} type="linear" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2} dot={false} isAnimationActive={false} />
         ))}
       </LineChart>
     </ResponsiveContainer>
@@ -29,7 +29,7 @@ export function BarSeries({ data, x, y, name, color = '#24557f', height = 240, x
   const vertical = layout === 'vertical';
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} layout={layout} margin={{ top: 8, right: 16, bottom: 0, left: vertical ? 8 : -8 }}>
+      <BarChart data={data} layout={layout} margin={{ top: 8, right: 24, bottom: 0, left: vertical ? 8 : -8 }}>
         <CartesianGrid {...grid} horizontal={!vertical} vertical={vertical} />
         {vertical ? (
           <>
@@ -38,7 +38,7 @@ export function BarSeries({ data, x, y, name, color = '#24557f', height = 240, x
           </>
         ) : (
           <>
-            <XAxis dataKey={x} tick={axis} tickFormatter={xFormat} axisLine={{ stroke: '#bfc9d2' }} tickLine={false} minTickGap={8} />
+            <XAxis dataKey={x} tick={axis} tickFormatter={xFormat} axisLine={{ stroke: '#bfc9d2' }} tickLine={false} minTickGap={32} interval="preserveStartEnd" />
             <YAxis tick={axis} axisLine={false} tickLine={false} width={56} />
           </>
         )}
