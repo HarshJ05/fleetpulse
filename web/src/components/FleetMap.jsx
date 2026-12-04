@@ -1,0 +1,96 @@
+// Leaflet map with one square marker per vehicle. Markers glide between the
+// 2-second position updates with a CSS transition (turned off while zooming).
+import { useEffect, useMemo } from 'react';
+import L from 'leaflet';
+import { MapContainer, Marker, TileLayer, Polyline, CircleMarker, Tooltip, useMap } from 'react-leaflet';
+
+const ANN_ARBOR = [42.275, -83.735];
+const TILES = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+
+const iconCache = new Map();
+function vehicleIcon(state, selected) {
+  const key = `${state}:${selected}`;
+  if (!iconCache.has(key)) {
+    iconCache.set(key, L.divIcon({
+      className: 'veh-wrap',
+      html: `<div class="veh-marker ${state}${selected ? ' selected' : ''}"></div>`,
+      iconSize: [14, 14],
+      iconAnchor: [7, 7],
+    }));
+  }
+  return iconCache.get(key);
+}
+
+function ZoomGuard() {
+  const map = useMap();
+  useEffect(() => {
+    const el = map.getContainer();
+    const on = () => el.classList.add('zooming');
+    const off = () => el.classList.remove('zooming');
+    map.on('zoomstart', on);
+    map.on('zoomend', off);
+    return () => { map.off('zoomstart', on); map.off('zoomend', off); };
+  }, [map]);
+  return null;
+}
+
+function FlyTo({ target }) {
+  const map = useMap();
+  useEffect(() => {
+    if (target) map.flyTo(target, Math.max(map.getZoom(), 14), { duration: 0.6 });
+  }, [map, target?.[0], target?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
+function FitBounds({ points }) {
+  const map = useMap();
+  useEffect(() => {
+    if (points?.length) map.fitBounds(L.latLngBounds(points), { padding: [30, 30] });
+  }, [map, points]);
+  return null;
+}
+
+export function LiveMap({ vehicles, selectedId, onSelect, flyTarget }) {
+  return (
+    <MapContainer center={ANN_ARBOR} zoom={12} className="map" preferCanvas={false} aria-label="Live map of vehicles">
+      <TileLayer url={TILES} attribution={ATTRIBUTION} />
+      <ZoomGuard />
+      <FlyTo target={flyTarget} />
+      {vehicles.map((v) => (
+        <Marker
+          key={v.veh_id}
+          position={[v.lat, v.lon]}
+          icon={vehicleIcon(v.alert ? 'alert' : v.status, v.veh_id === selectedId)}
+          eventHandlers={{ click: () => onSelect(v.veh_id) }}
+          keyboard
+          title={v.name}
+          zIndexOffset={v.veh_id === selectedId ? 1000 : 0}
+        />
+      ))}
+    </MapContainer>
+  );
+}
+
+export function TripMap({ points, cursor }) {
+  const line = useMemo(() => points.map((p) => [p.lat, p.lon]), [points]);
+  const brakes = useMemo(() => points.filter((p) => p.harsh_brake === 1), [points]);
+  const current = points[cursor];
+  return (
+    <MapContainer center={line[0] || ANN_ARBOR} zoom={13} className="map" aria-label="Map of the trip route">
+      <TileLayer url={TILES} attribution={ATTRIBUTION} />
+      <FitBounds points={line} />
+      <Polyline positions={line} pathOptions={{ color: '#24557f', weight: 4, opacity: 0.85 }} />
+      {line.length > 0 && <CircleMarker center={line[0]} radius={6} pathOptions={{ color: '#fff', weight: 2, fillColor: '#1e8e3e', fillOpacity: 1 }}><Tooltip>Start</Tooltip></CircleMarker>}
+      {line.length > 0 && <CircleMarker center={line[line.length - 1]} radius={6} pathOptions={{ color: '#fff', weight: 2, fillColor: '#14202b', fillOpacity: 1 }}><Tooltip>End</Tooltip></CircleMarker>}
+      {brakes.map((p) => (
+        <CircleMarker key={p.ts} center={[p.lat, p.lon]} radius={7} pathOptions={{ color: '#c62828', weight: 2, fillColor: '#fff', fillOpacity: 1 }}>
+          <Tooltip>Harsh brake: {p.accel} km/h per second</Tooltip>
+        </CircleMarker>
+      ))}
+      {current && (
+        <CircleMarker center={[current.lat, current.lon]} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: '#f2a900', fillOpacity: 1 }} />
+      )}
+    </MapContainer>
+  );
+}

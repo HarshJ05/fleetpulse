@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import { callGemini } from '../server/ai/ask.js';
+
+const reply = (status, body) => async () => ({ ok: status === 200, status, json: async () => body });
+const answer = { candidates: [{ content: { parts: [{ text: '{"sql":"SELECT 1 FROM readings","chart":{"type":"table"},"summary":"x"}' }] } }] };
+
+describe('callGemini', () => {
+  it('falls back to the next model when one is busy', async () => {
+    const seen = [];
+    const fetchImpl = async (url) => { seen.push(url); return url.includes('main-model') ? reply(503)() : reply(200, answer)(); };
+    const out = await callGemini('q', { GEMINI_API_KEY: 'k', GEMINI_MODEL: 'main-model', GEMINI_FALLBACK_MODELS: 'backup-model' }, fetchImpl);
+    expect(out.model).toBe('backup-model');
+    expect(out.sql).toBe('SELECT 1 FROM readings');
+    expect(seen.filter((u) => u.includes('main-model')).length).toBe(2);
+  });
+  it('stops on an invalid key', async () => {
+    await expect(callGemini('q', { GEMINI_API_KEY: 'bad' }, reply(403))).rejects.toThrow(/rejected/);
+  });
+});

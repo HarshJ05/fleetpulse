@@ -1,0 +1,80 @@
+import { useDeferredValue, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Search } from 'lucide-react';
+import { useTrips } from '../api.js';
+import VirtualTable from '../components/VirtualTable.jsx';
+import { fmt, fmtDateTime, RULE_LABEL, RULE_TONE } from '../format.js';
+
+export function FlagBadges({ flags }) {
+  if (!flags?.length) return <span className="muted small">–</span>;
+  return <span className="flags">{flags.map((f) => <span key={f} className={`badge ${RULE_TONE[f]}`}>{RULE_LABEL[f]}</span>)}</span>;
+}
+
+const COLUMNS = [
+  { key: 'started_at', label: 'Started (UTC)', width: '150px', render: (r) => fmtDateTime(r.started_at), num: true },
+  { key: 'name', label: 'Vehicle', width: '110px', sortValue: (r) => r.veh_id },
+  { key: 'powertrain', label: 'Type', width: '70px' },
+  { key: 'km', label: 'Distance', width: '100px', align: 'right', render: (r) => `${fmt(r.km, 1)} km` },
+  { key: 'minutes', label: 'Driving', width: '90px', align: 'right', render: (r) => `${fmt(r.minutes)} min` },
+  { key: 'max_speed', label: 'Top speed', width: '100px', align: 'right', render: (r) => `${fmt(r.max_speed)} km/h` },
+  { key: 'idle_s', label: 'Idle', width: '80px', align: 'right', render: (r) => `${fmt(r.idle_s / 60, 1)} min` },
+  { key: 'harsh_brakes', label: 'Hard stops', width: '100px', align: 'right' },
+  { key: 'flags', label: 'Alerts', width: 'minmax(200px, 1fr)', sortValue: (r) => r.flags.length, render: (r) => <FlagBadges flags={r.flags} /> },
+];
+
+export default function TripsPage() {
+  const { data, isLoading, isError, error } = useTrips();
+  const navigate = useNavigate();
+  const [query, setQuery] = useState('');
+  const [params, setParams] = useSearchParams();
+  const flag = params.get('alert') || 'all';
+  const setFlag = (v) => setParams(v === 'all' ? {} : { alert: v }, { replace: true });
+  const q = useDeferredValue(query.trim().toLowerCase());
+
+  const rows = useMemo(() => (data?.trips || []).filter((t) => {
+    if (flag === 'flagged' && t.flags.length === 0) return false;
+    if (flag !== 'all' && flag !== 'flagged' && !t.flags.includes(flag)) return false;
+    if (q && !t.name.toLowerCase().includes(q) && !String(t.trip).includes(q)) return false;
+    return true;
+  }), [data, q, flag]);
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1>Trips</h1>
+          <p>Every recorded trip with its totals. Click a trip to replay it second by second.</p>
+        </div>
+      </div>
+      <section className="panel">
+        <div className="toolbar">
+          <label className="sr-only" htmlFor="trip-search">Search trips</label>
+          <div style={{ position: 'relative' }}>
+            <Search size={15} style={{ position: 'absolute', left: 9, top: 9, color: 'var(--ink-3)' }} aria-hidden="true" />
+            <input id="trip-search" className="input" style={{ paddingLeft: 30, width: 240 }} name="trip-search" autoComplete="off" placeholder="Search vehicle or trip number…" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          <label className="sr-only" htmlFor="trip-flag">Filter by alert</label>
+          <select id="trip-flag" className="select" value={flag} onChange={(e) => setFlag(e.target.value)}>
+            <option value="all">All trips</option>
+            <option value="flagged">Any alert</option>
+            <option value="speeding">Speeding</option>
+            <option value="idling">Long idling</option>
+            <option value="harsh_braking">Harsh braking</option>
+          </select>
+          <span className="grow" />
+        </div>
+        {isError && <div className="panel-body"><div className="error-box">Could not load trips: {error.message}</div></div>}
+        {isLoading ? <div className="panel-body"><div className="skeleton" style={{ height: 480 }} /></div> : (
+          <VirtualTable
+            columns={COLUMNS}
+            rows={rows}
+            rowLabel="Trips"
+            initialSort={{ key: 'started_at', dir: 'desc' }}
+            height="calc(100vh - 300px)"
+            onRowClick={(r) => navigate(`/trips/${r.veh_id}/${r.trip}`)}
+          />
+        )}
+      </section>
+    </div>
+  );
+}

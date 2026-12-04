@@ -1,0 +1,51 @@
+{
+  "name": "fleetpulse",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Real-time connected-vehicle analytics: live map, alerts, trip replay and an AI chat over 4.4M real vehicle readings.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web \"node --watch server/index.js\" \"vite\"",
+    "start": "node server/index.js",
+    "build": "vite build",
+    "setup-db": "node scripts/setup-db.js",
+    "vercel-build": "node scripts/setup-db.js --if-configured && vite build",
+    "benchmark": "node scripts/benchmark.js",
+    "test": "vitest run",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@clickhouse/client": "^1.25.0",
+    "@fontsource/fira-code": "^5.3.0",
+    "@fontsource/fira-sans": "^5.3.0",
+    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-virtual": "^3.14.32",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^1.87.0",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-leaflet": "^5.0.0",
+    "react-router-dom": "^7.18.7",
+    "recharts": "^3.11.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "supertest": "^7.3.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

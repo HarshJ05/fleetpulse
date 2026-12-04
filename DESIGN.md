@@ -1,0 +1,46 @@
+# Design: FleetPulse "andon board"
+
+The fleet is shown as a production line. Every vehicle is a station that is running, waiting or calling for help, as on the andon boards of Michigan car plants. The visual world lends only type, palette, density and one signature move. Navigation, tables, tabs and inputs stay standard.
+
+## Scene
+A fleet operations manager uses a desktop monitor in an office, in daylight, all day. That is why the theme is **light**.
+
+## Colour (Restrained, with the shell committed)
+| Role | Token | Value |
+|---|---|---|
+| Ground | `--ground` | #F4F6F8 |
+| Panel / panel-2 | `--panel`, `--panel-2` | #FFFFFF, #EEF2F5 |
+| Hairlines | `--line`, `--line-strong` | #D9E0E6, #BFC9D2 |
+| Ink | `--ink`, `--ink-2`, `--ink-3` | #14202B, #4A5B6B, #6B7B8A |
+| Rail (navigation shell) | `--rail`, `--rail-ink` | #1F3A52, #E6EEF5 |
+| Primary action | `--action` | #24557F (hover #1B4466) |
+| Andon: running | `--run` | #1E8E3E (soft #E3F3E7) |
+| Andon: call | `--call` / text `--call-ink` | #F2A900 / #8A5300 |
+| Andon: stop | `--stop` | #C62828 (soft #FBE4E4) |
+| Andon: standby | `--standby` | #8796A5 |
+
+Signal colours appear **only** where they mean state: strip cells, map markers, badges, the brake marks and the speeding line. Amber and red states also carry a corner notch, so state is never colour alone.
+
+## Type
+- **Fira Sans** 400/500/600 for all UI text. One family, fixed rem scale: 12 / 13 / 14 / 16 / 20 / 24.
+- **Fira Code** with tabular figures (`.num`) for every number, time and ID, and for code and SQL.
+- Headings use `text-wrap: balance`. There are no eyebrows or kickers.
+
+## Shape and density
+- Radius 6 px on panels and controls, 2 px on strip cells and 3 px on badges. Borders are 1 px hairlines, and there are no decorative shadows. Only floating map UI and tooltips get a soft shadow.
+- Dense app shell: 208 px rail, 64 px status strip, then the work area. Tables use 36 px rows. KPIs share one bordered row, with hairline dividers between them instead of separate cards.
+
+## Signature move: the andon strip
+The 64 px band at the top of every page has one cell per live vehicle: green when driving, amber (notched) when idling, outlined grey when parked, red (notched) when the vehicle's current trip broke a rule. The tally counts sit on the left and a "Replaying real trips · Nov 2017" tag on the right. A cell fades colour over 200 ms, lifts 1 px on hover (fine pointers only) and scales to 0.94 on press. Clicking a cell selects the vehicle on the Live map.
+
+## Motion
+- 150–200 ms colour/background transitions with `cubic-bezier(0.23, 1, 0.32, 1)`. Buttons scale to 0.97 on press.
+- Map markers glide linearly between the 2 s updates (1.9 s transform). The glide is disabled during zoom.
+- The live dot pulses, and skeletons shimmer while loading.
+- With `prefers-reduced-motion`, all movement is removed and only the colour transitions remain.
+
+## Components
+Rail nav (the active item is inverted), andon strip, panels with a head and body, KPI row, data table and virtual table (sortable headers with `aria-sort`), badges (run/call/stop/standby/plain), segmented tabs (`aria-pressed`), buttons (default/primary/ghost), inputs and selects, chips (Ask examples), telemetry grid (`dl`), alert list, jump list (trip brakes), maps (Carto light tiles, square markers with white borders), and Recharts with Fira Code ticks and #E6EBEF grid lines.
+
+## Browser surfaces
+The selection colour is #CFE0F1, the focus ring is a 2 px #2F7BD1 outline with a 2 px offset, scrollbars are thin #BFC9D2, link underlines are offset 3 px, and the theme colour is the rail blue.
