@@ -28,20 +28,23 @@ function ResultChart({ r }) {
   return null;
 }
 
-function Answer({ r }) {
+function Answer({ r, onRun }) {
+  const mismatch = r.mode === 'demo' && r.question && r.question.toLowerCase() !== r.asked.toLowerCase();
   return (
     <article className="panel answer">
       <div className="panel-head">
         <div>
           <h2>{r.asked}</h2>
-          {r.question && r.question.toLowerCase() !== r.asked.toLowerCase() && (
-            <p className="small" style={{ color: 'var(--call-ink)' }}>Demo mode answered the closest prepared question: “{r.question}”</p>
-          )}
-          {r.summary && <p className="small muted">{r.summary}</p>}
+          {!mismatch && r.summary && <p className="small muted">{r.summary}</p>}
         </div>
         <span className="small muted num">{r.mode === 'ai' ? r.model : 'demo'}</span>
       </div>
-      {r.error ? (
+      {mismatch ? (
+        <div className="panel-body" style={{ display: 'grid', gap: 10, justifyItems: 'start' }}>
+          <p className="small">Demo mode can only answer the listed questions. The closest one is “{r.question}”.</p>
+          <button type="button" className="btn" onClick={() => onRun(r.question)}>Run that question</button>
+        </div>
+      ) : r.error ? (
         <div className="panel-body" style={{ display: 'grid', gap: 10 }}>
           <div className="error-box">{r.error}</div>
           {r.sql && <pre className="sql">{r.sql}</pre>}
@@ -81,7 +84,7 @@ export default function AskPage() {
     onSuccess: (r, q) => setAnswers((a) => [{ ...r, asked: q, id: Date.now() }, ...a]),
     onError: (e, q) => setAnswers((a) => [{ asked: q, error: e.message, mode: examples.data?.mode, id: Date.now() }, ...a]),
   });
-  const submit = (q) => { const text = q.trim(); if (text.length >= 3 && !ask.isPending) { ask.mutate(text); setQuestion(''); } };
+  const submit = (q) => { const text = q.trim(); if (text.length >= 3 && !ask.isPending) { ask.mutate(text); } };
 
   const demo = examples.data?.mode === 'demo';
   return (
@@ -104,8 +107,8 @@ export default function AskPage() {
           </form>
           <div aria-live="polite" className="sr-only">{ask.isPending ? 'Running your question…' : answers[0] ? `Answer ready: ${answers[0].rows?.length ?? 0} rows` : ''}</div>
           {ask.isPending && <div className="panel"><div className="panel-body"><div className="skeleton" style={{ height: 200 }} /></div></div>}
-          {answers.map((r) => <Answer key={r.id} r={r} />)}
-          {answers.length === 0 && !ask.isPending && <div className="empty">Choose a question on the right, or type your own, to see the whole path: question → SQL → safety check → result.</div>}
+          {answers.map((r) => <Answer key={r.id} r={r} onRun={(q) => { setQuestion(q); submit(q); }} />)}
+          {answers.length === 0 && !ask.isPending && <div className="empty">Pick a question from the list, or type your own, to see the whole path: question → SQL → safety check → result.</div>}
         </div>
         <aside className="panel ask-examples" aria-label="Example questions">
           <div className="panel-head"><h2>Questions to try</h2></div>

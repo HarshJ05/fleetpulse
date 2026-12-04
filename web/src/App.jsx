@@ -46,16 +46,16 @@ function Rail() {
     <aside className="rail">
       <NavLink to="/" className="brand" aria-label="FleetPulse home">
         <span className="brand-lights" aria-hidden="true">
-          <span style={{ background: 'var(--run)' }} />
-          <span style={{ background: 'var(--call)' }} />
-          <span style={{ background: 'var(--stop)' }} />
+          <span />
+          <span />
+          <span />
         </span>
         <span className="brand-name">FleetPulse</span>
       </NavLink>
       <nav className="nav" aria-label="Main">
         {NAV.map(({ to, label, short, icon: Icon, end, count }) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => (isActive ? 'active' : undefined)}>
-            <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
+            <Icon size={17} strokeWidth={1.6} aria-hidden="true" />
             <span className="label">{label}</span>
             <span className="short" aria-hidden="true">{short}</span>
             {count && data?.total > 0 && <span className="count" title="Open alerts in the 8 weeks of data" aria-label={`${data.total} open alerts`}>{data.total}</span>}

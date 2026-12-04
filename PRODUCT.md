@@ -25,7 +25,7 @@ Built on real driving data, not mock numbers: 4.43 million OBD-II readings from 
 ## Operating Context
 
 - Live map: 60 vehicles replaying real recorded trips on a 60-minute loop; positions refresh every 2 seconds.
-- Alerts: speeding (> 120 km/h), long idling (> 300 s per trip), harsh braking (≥ 2 hard stops per trip). Thresholds are editable; alerts can be acknowledged with a note.
+- Alerts: speeding (> 120 km/h), long idling (> 10 min per trip), harsh braking (≥ 3 hard stops per trip). Thresholds are editable per visitor (saved in the browser; shared defaults stay fixed); alerts can be acknowledged with a note.
 - Trips: 6,633 trips, each with distance, duration, max speed, idle time, fuel and harsh-brake count; any trip can be replayed on the map with speed and acceleration charts.
 - Ask your fleet: plain-English question → AI-written SQL → safety check → read-only query → table and chart. Runs in demo mode with prepared questions when no API key is set.
 - Under the hood: a live benchmark comparing a daily report from 4.4M raw rows vs the materialized view.

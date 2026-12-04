@@ -1,5 +1,6 @@
 // Small fetch helpers + React Query hooks shared by every page
 import { useQuery } from '@tanstack/react-query';
+import { overrideQuery, useRuleOverrides } from './rules.js';
 
 export async function api(path, options = {}) {
   const res = await fetch(`/api${path}`, {
@@ -16,12 +17,28 @@ export const useLive = () => useQuery({
   queryKey: ['live'], queryFn: () => api('/live'), refetchInterval: 2000, staleTime: 0,
   refetchIntervalInBackground: false,
 });
-export const useAlerts = (status = 'open') => useQuery({
-  queryKey: ['alerts', status], queryFn: () => api(`/alerts?status=${status}`), staleTime: 30_000,
-});
+// Hooks whose answer depends on the alert rules pass the visitor's own thresholds along
+const withRules = (path, q) => (q ? `${path}${path.includes('?') ? '&' : '?'}${q}` : path);
+
+export const useAlerts = (status = 'open') => {
+  const q = overrideQuery(useRuleOverrides());
+  return useQuery({ queryKey: ['alerts', status, q], queryFn: () => api(withRules(`/alerts?status=${status}`, q)), staleTime: 30_000 });
+};
 export const useOverview = () => useQuery({ queryKey: ['overview'], queryFn: () => api('/overview'), staleTime: 5 * 60_000 });
 export const useVehicles = () => useQuery({ queryKey: ['vehicles'], queryFn: () => api('/vehicles'), staleTime: 5 * 60_000 });
-export const useVehicle = (id) => useQuery({ queryKey: ['vehicle', id], queryFn: () => api(`/vehicles/${id}`), enabled: id != null });
-export const useTrips = () => useQuery({ queryKey: ['trips'], queryFn: () => api('/trips'), staleTime: 60_000 });
-export const useTrip = (vehId, trip) => useQuery({ queryKey: ['trip', vehId, trip], queryFn: () => api(`/trips/${vehId}/${trip}`), staleTime: Infinity });
-export const useRules = () => useQuery({ queryKey: ['rules'], queryFn: () => api('/rules') });
+export const useVehicle = (id) => {
+  const q = overrideQuery(useRuleOverrides());
+  return useQuery({ queryKey: ['vehicle', id, q], queryFn: () => api(withRules(`/vehicles/${id}`, q)), enabled: id != null });
+};
+export const useTrips = () => {
+  const q = overrideQuery(useRuleOverrides());
+  return useQuery({ queryKey: ['trips', q], queryFn: () => api(withRules('/trips', q)), staleTime: 60_000 });
+};
+export const useTrip = (vehId, trip) => {
+  const q = overrideQuery(useRuleOverrides());
+  return useQuery({ queryKey: ['trip', vehId, trip, q], queryFn: () => api(withRules(`/trips/${vehId}/${trip}`, q)), staleTime: Infinity });
+};
+export const useRules = () => {
+  const q = overrideQuery(useRuleOverrides());
+  return useQuery({ queryKey: ['rules', q], queryFn: () => api(withRules('/rules', q)), placeholderData: (prev) => prev });
+};

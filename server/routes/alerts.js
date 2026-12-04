@@ -25,7 +25,7 @@ export function alertRoutes({ ch, pg, writeLimiter }) {
 
   r.get('/alerts', async (req, res) => {
     const status = z.enum(['open', 'acknowledged', 'all']).catch('open').parse(req.query.status);
-    const rules = await getRules(pg);
+    const rules = await getRules(pg, req.query);
     const active = Object.fromEntries(rules.filter((x) => x.enabled).map((x) => [x.key, x.threshold]));
 
     // Only fetch trips that break at least one enabled rule. Thresholds are sent as
@@ -93,8 +93,8 @@ export function alertRoutes({ ch, pg, writeLimiter }) {
     res.json({ ok: true });
   });
 
-  r.get('/rules', async (_req, res) => {
-    res.json({ rules: await getRules(pg) });
+  r.get('/rules', async (req, res) => {
+    res.json({ rules: await getRules(pg, req.query) });
   });
 
   r.put('/rules/:key', writeLimiter, async (req, res) => {

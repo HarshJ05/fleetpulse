@@ -1,6 +1,7 @@
 // A sortable table that only renders the rows on screen, so 6,600+ trips scroll smoothly.
 // On narrow screens each row becomes a stacked card, so nothing overflows sideways.
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useMemo, useRef, useSyncExternalStore } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 
@@ -21,16 +22,28 @@ function useNarrow() {
 const fromControl = (e) => e.target !== e.currentTarget && e.target.closest('button, a, input, select, textarea, label, form');
 
 export default function VirtualTable({ columns, rows, onRowClick, height = 560, initialSort, rowLabel, cardTitle }) {
-  const [sort, setSort] = useState(initialSort || { key: columns[0].key, dir: 'desc' });
+  // Sort lives in the URL (?sort=km:desc), so it survives opening a row and pressing Back
+  const [params, setParams] = useSearchParams();
+  const fallback = initialSort || { key: columns[0].key, dir: 'desc' };
+  const [urlKey, urlDir] = (params.get('sort') || '').split(':');
+  const sort = columns.some((c) => c.key === urlKey) ? { key: urlKey, dir: urlDir === 'asc' ? 'asc' : 'desc' } : fallback;
+  const setSort = (next) => {
+    const value = typeof next === 'function' ? next(sort) : next;
+    const p = new URLSearchParams(params);
+    if (value.key === fallback.key && value.dir === fallback.dir) p.delete('sort'); else p.set('sort', `${value.key}:${value.dir}`);
+    setParams(p, { replace: true });
+  };
   const narrow = useNarrow();
+  const sortKey = sort.key;
+  const sortDir = sort.dir;
   const sorted = useMemo(() => {
-    const col = columns.find((c) => c.key === sort.key);
-    const get = col?.sortValue || ((r) => r[sort.key]);
+    const col = columns.find((c) => c.key === sortKey);
+    const get = col?.sortValue || ((r) => r[sortKey]);
     return [...rows].sort((a, b) => {
       const x = get(a); const y = get(b);
-      return (x > y ? 1 : x < y ? -1 : 0) * (sort.dir === 'asc' ? 1 : -1);
+      return (x > y ? 1 : x < y ? -1 : 0) * (sortDir === 'asc' ? 1 : -1);
     });
-  }, [rows, sort, columns]);
+  }, [rows, sortKey, sortDir, columns]);
 
   const parentRef = useRef(null);
   const virtualizer = useVirtualizer({

@@ -7,12 +7,12 @@ import ErrorBox from '../components/ErrorBox.jsx';
 import { fmt, fmtDateTime, RULE_LABEL, RULE_TONE } from '../format.js';
 
 export function FlagBadges({ flags }) {
-  if (!flags?.length) return <span className="muted small">–</span>;
+  if (!flags?.length) return null;
   return <span className="flags">{flags.map((f) => <span key={f} className={`badge ${RULE_TONE[f]}`}>{RULE_LABEL[f]}</span>)}</span>;
 }
 
 const COLUMNS = [
-  { key: 'started_at', label: 'Started (UTC)', width: '150px', render: (r) => fmtDateTime(r.started_at), num: true },
+  { key: 'started_at', label: 'Started', width: '150px', render: (r) => fmtDateTime(r.started_at), num: true },
   { key: 'name', label: 'Vehicle', width: '110px', sortValue: (r) => r.veh_id, hideInCard: true },
   { key: 'powertrain', label: 'Type', width: '70px', hideInCard: true },
   { key: 'km', label: 'Distance', width: '100px', align: 'right', render: (r) => `${fmt(r.km, 1)} km` },
@@ -26,8 +26,8 @@ const COLUMNS = [
 export default function TripsPage() {
   const { data, isLoading, isError, error, refetch } = useTrips();
   const navigate = useNavigate();
-  const [query, setQuery] = useState('');
   const [params, setParams] = useSearchParams();
+  const [query, setQuery] = useState(params.get('q') || '');
   const flag = params.get('alert') || 'all';
   const setFlag = (v) => setParams(v === 'all' ? {} : { alert: v }, { replace: true });
   const q = useDeferredValue(query.trim().toLowerCase());
@@ -44,7 +44,7 @@ export default function TripsPage() {
       <div className="page-head">
         <div>
           <h1>Trips</h1>
-          <p>Every recorded trip with its totals. Click a trip to replay it second by second.</p>
+          <p className="num small">{data ? `${fmt(data.trips.length)} trips · ${fmt(data.trips.filter((t) => t.flags.length).length)} broke a rule` : ' '}</p>
         </div>
       </div>
       <section className="panel">
@@ -52,7 +52,7 @@ export default function TripsPage() {
           <label className="sr-only" htmlFor="trip-search">Search trips</label>
           <div style={{ position: 'relative' }}>
             <Search size={15} style={{ position: 'absolute', left: 9, top: 9, color: 'var(--ink-3)' }} aria-hidden="true" />
-            <input id="trip-search" className="input" style={{ paddingLeft: 30, width: 240 }} name="trip-search" autoComplete="off" placeholder="Search vehicle or trip number…" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input id="trip-search" className="input" style={{ paddingLeft: 30, width: 240 }} name="trip-search" autoComplete="off" placeholder="Search vehicle or trip number…" value={query} onChange={(e) => { setQuery(e.target.value); const p = new URLSearchParams(params); if (e.target.value.trim()) p.set('q', e.target.value.trim()); else p.delete('q'); setParams(p, { replace: true }); }} />
           </div>
           <label className="sr-only" htmlFor="trip-flag">Filter by alert</label>
           <select id="trip-flag" className="select" value={flag} onChange={(e) => setFlag(e.target.value)}>
@@ -72,7 +72,7 @@ export default function TripsPage() {
             rowLabel="Trips"
             initialSort={{ key: 'started_at', dir: 'desc' }}
             height="calc(100vh - 300px)"
-            onRowClick={(r) => navigate(`/trips/${r.veh_id}/${r.trip}`)}
+            onRowClick={(r) => navigate(`/trips/${r.veh_id}/${r.trip}`, { state: { from: `/trips?${params.toString()}`, label: 'Trips' } })}
             cardTitle={(r) => <>{r.name} <span className="muted small">{r.powertrain}</span> <FlagBadges flags={r.flags} /></>}
           />
         )}

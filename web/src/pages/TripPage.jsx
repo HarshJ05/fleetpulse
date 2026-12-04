@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Pause, Play, RotateCcw } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useAlerts, useRules, useTrip } from '../api.js';
 import ErrorBox from '../components/ErrorBox.jsx';
 import { AckControl, Toast, useToast } from './AlertsPage.jsx';
 import { TripMap } from '../components/FleetMap.jsx';
-import { alertValue, fmt, fmtDateTime, fmtDuration, fmtTime, RULE_TONE } from '../format.js';
+import { alertValue, fmt, fmtDateTime, fmtDuration, fmtTime, RULE_TONE, ruleText, TZ_LABEL } from '../format.js';
 
 const SPEEDS = [10, 30, 60];
 const axis = { fontSize: 11, fill: '#4a5b6b', fontFamily: 'Fira Code, monospace' };
@@ -48,6 +48,8 @@ export default function TripPage() {
   const allAlerts = useAlerts('all');
   const [search] = useSearchParams();
   const { toast, notify, close } = useToast();
+  const location = useLocation();
+  const back = location.state?.from ? { to: location.state.from, label: location.state.label } : { to: '/trips', label: 'All trips' };
   const tripAlerts = (allAlerts.data?.alerts || []).filter((a) => a.veh_id === Number(vehId) && a.trip === Number(trip));
   const speedLimit = rules.data?.rules.find((r) => r.key === 'speeding')?.threshold;
 
@@ -65,14 +67,18 @@ export default function TripPage() {
   const s = data.summary;
   const current = points[cursor];
   const duration = points.at(-1)?.t || 0;
+  // Show the speeding line only when the trip came close to it; otherwise it would squash the chart
+  const top = Math.max(...points.map((p) => p.speed_kmh), 1);
+  const limitShown = speedLimit && speedLimit <= top * 1.25;
+  const yMax = Math.ceil((Math.max(top * 1.1, limitShown ? speedLimit + 5 : 0)) / 10) * 10;
 
   return (
     <div className="page">
       <div className="page-head">
         <div>
-          <Link to="/trips" className="small" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><ArrowLeft size={14} /> All trips</Link>
+          <Link to={back.to} className="small" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><ArrowLeft size={14} /> {back.label}</Link>
           <h1 style={{ marginTop: 4 }}>{data.vehicle?.name || `Unit ${vehId}`} · trip <span className="num">{trip}</span></h1>
-          <p>{fmtDateTime(s.started_at)} UTC · {data.vehicle?.powertrain} {data.vehicle?.vehicle_class?.toLowerCase()} · {fmt(data.total_points)} readings</p>
+          <p>{fmtDateTime(s.started_at)} {TZ_LABEL} · {[data.vehicle?.powertrain, data.vehicle?.vehicle_class?.toLowerCase()].filter(Boolean).join(' ')} · {fmt(data.total_points)} readings</p>
         </div>
         <Link to={`/vehicles/${vehId}`} className="btn">Vehicle history</Link>
       </div>
@@ -82,21 +88,23 @@ export default function TripPage() {
           {tripAlerts.map((a) => (
             <div key={a.id} className={`trip-alert${search.get('alert') === a.rule_key ? ' focus' : ''}`}>
               <span className={`badge ${RULE_TONE[a.rule_key]}`}>{a.rule_label}</span>
-              <span><b className="num">{alertValue(a)}</b> <span className="muted small">rule: over {a.rule_key === 'idling' ? `${fmt(a.threshold / 60)} min` : `${fmt(a.threshold)}`}</span></span>
+              <span><b className="num">{alertValue(a)}</b> <span className="muted small">rule: {ruleText(a.rule_key, a.threshold)}</span></span>
               <AckControl alert={a} onDone={notify} />
             </div>
           ))}
         </section>
       )}
 
-      <div className="kpis">
-        <div className="kpi"><span className="label">Distance</span><span className="value">{fmt(s.km, 1)} km</span></div>
-        <div className="kpi"><span className="label">Driving time</span><span className="value">{fmtDuration(s.minutes * 60)}</span></div>
-        <div className="kpi"><span className="label">Top speed</span><span className="value">{fmt(s.max_speed)} km/h</span></div>
-        <div className="kpi"><span className="label">Idle</span><span className="value">{fmt(s.idle_s / 60, 1)} min</span></div>
-        <div className="kpi"><span className="label">Harsh brakes</span><span className="value">{fmt(s.harsh_brakes)}</span></div>
-        <div className="kpi"><span className="label">Fuel</span><span className="value">{fmt(s.fuel_l, 2)} L</span></div>
-      </div>
+      <section className="panel ledger trip-ledger" aria-label="Trip totals">
+        <p>
+          <span className="num">{fmt(s.km, 1)} km</span> in <span className="num">{fmtDuration(s.minutes * 60)}</span> of driving,
+          top speed <span className="num">{fmt(s.max_speed)} km/h</span>, idling for <span className="num">{fmt(s.idle_s / 60, 1)} min</span>,{' '}
+          <span className="num">{fmt(s.harsh_brakes)}</span> harsh {s.harsh_brakes === 1 ? 'brake' : 'brakes'},{' '}
+          {data.vehicle?.powertrain === 'EV' ? 'no fuel (electric).'
+            : s.fuel_l > 0 ? <><span className="num">{fmt(s.fuel_l, 2)} L</span> of fuel (est.).</>
+              : 'fuel not recorded for this trip.'}
+        </p>
+      </section>
 
       <div className="trip-grid">
         <section className="panel trip-map">
@@ -120,7 +128,7 @@ export default function TripPage() {
               <span className="num small">{mmss(current.t)} / {mmss(duration)}</span>
             </div>
             <dl className="telemetry flat">
-              <div><dt>Time (UTC)</dt><dd className="small">{fmtTime(current.ts)}</dd></div>
+              <div><dt>Time</dt><dd className="small">{fmtTime(current.ts)}</dd></div>
               <div><dt>Speed</dt><dd>{fmt(current.speed_kmh)} <span className="small muted">km/h</span></dd></div>
               <div><dt>Engine</dt><dd>{fmt(current.rpm)} <span className="small muted">rpm</span></dd></div>
               <div><dt>Acceleration</dt><dd style={{ color: current.accel <= -15 ? 'var(--stop)' : undefined }}>{fmt(current.accel, 1)} <span className="small muted">km/h/s</span></dd></div>
@@ -147,7 +155,7 @@ export default function TripPage() {
       <section className="panel">
         <div className="panel-head">
           <h2>Speed over the trip</h2>
-          <span className="small muted">red rings = harsh brakes · dashed line = speeding rule</span>
+          <span className="small muted">red rings = harsh brakes · {limitShown ? `dashed line = speeding rule (${fmt(speedLimit)} km/h)` : `speeding rule ${fmt(speedLimit)} km/h, not reached`}</span>
         </div>
         <div className="panel-body">
           <ResponsiveContainer width="100%" height={220}>
@@ -155,12 +163,12 @@ export default function TripPage() {
               onClick={(e) => { if (e?.activeTooltipIndex != null) { setPlaying(false); setCursor(Number(e.activeTooltipIndex)); } }}>
               <CartesianGrid stroke="#e6ebef" vertical={false} />
               <XAxis dataKey="t" type="number" domain={[0, duration]} allowDataOverflow tickFormatter={mmss} tick={axis} tickLine={false} axisLine={{ stroke: '#bfc9d2' }} />
-              <YAxis tick={axis} axisLine={false} tickLine={false} unit=" km/h" width={72} domain={[0, (dataMax) => Math.ceil((Math.max(dataMax, speedLimit || 0) + 10) / 10) * 10]} />
+              <YAxis tick={axis} axisLine={false} tickLine={false} unit=" km/h" width={72} domain={[0, yMax]} />
               <Tooltip labelFormatter={(t) => `+${mmss(t)}`} formatter={(v) => [`${v} km/h`, 'Speed']} contentStyle={{ border: '1px solid #d9e0e6', borderRadius: 6, fontSize: 12 }} />
-              {speedLimit && <ReferenceLine y={speedLimit} stroke="#c62828" strokeDasharray="4 3" />}
+              {limitShown && <ReferenceLine y={speedLimit} stroke="#c62828" strokeDasharray="4 3" />}
               <Line dataKey="speed_kmh" stroke="#24557f" strokeWidth={1.8} dot={false} isAnimationActive={false} />
               {brakes.map((b) => <ReferenceDot key={b.ts} x={b.t} y={b.speed_kmh} r={5} fill="#fff" stroke="#c62828" strokeWidth={2} />)}
-              <ReferenceLine x={current.t} stroke="#f2a900" strokeWidth={2} />
+              <ReferenceLine x={current.t} stroke="#14202b" strokeWidth={1.5} />
             </LineChart>
           </ResponsiveContainer>
         </div>

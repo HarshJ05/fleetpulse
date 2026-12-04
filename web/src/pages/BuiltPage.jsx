@@ -45,7 +45,7 @@ const PARTS = [
   ['ClickHouse', 'Stores the 4.4M readings in a column store sorted by vehicle, trip and time. Two materialized views keep one row per trip and one row per vehicle per day up to date on every insert, so dashboards read thousands of rows instead of millions.'],
   ['PostgreSQL', 'Stores what people edit: the vehicle list, the alert rules and acknowledgements, with keys and transactions.'],
   ['API', 'Node.js and Express. Queries use parameters, never pasted values; inputs are checked with Zod; writes are rate-limited. The live map is a 60-minute loop of real trips worked out from the clock, so it needs no background process.'],
-  ['AI chat', 'Gemini writes SQL from your question. A whitelist check allows one SELECT on four tables, and ClickHouse runs it read-only with time and row limits.'],
+  ['Ask your fleet', 'Gemini writes SQL from your question. A whitelist check allows one SELECT on four tables, and ClickHouse runs it read-only with time and row limits.'],
   ['Frontend', 'React with React Query, Leaflet maps, Recharts and a virtualized table that renders only the rows on screen.'],
 ];
 

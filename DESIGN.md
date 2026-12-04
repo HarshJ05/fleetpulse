@@ -51,3 +51,13 @@ The selection colour is #CFE0F1, the focus ring is a 2 px #2F7BD1 outline with a
 - **Ask** is a query console: a `?` prompt bar with a Run button and a numbered list of questions to try. No chat bubbles or pill chips.
 - **Overview** opens with one written sentence of fleet totals in Fira Code figures instead of a row of KPI tiles.
 - Below 900 px, tables become stacked cards with a sort select, and the navigation becomes a labelled bottom tab bar.
+
+## Changes after the second critique
+- Signal colours are only for vehicle state. The brand mark and favicon are three steel-ink bars of different heights, not green/amber/red.
+- The andon strip groups cells by state (alert, idling, driving, parked) with a small gap between groups, and is one keyboard toolbar (arrow keys, Home, End).
+- Alert rules are edited per visitor: values live in the browser and travel as query parameters. Each rule shows its default next to the field, with "Reset to defaults".
+- Times show in Ann Arbor time (America/Detroit), labelled once; calendar days stay as dates.
+- Page headers state facts ("6,633 trips · 412 broke a rule"), not instructions. Overview sentence figures link to the rows behind them.
+- Trip map: start is a hollow steel-blue dot, end is solid steel blue, "now" is ink with a white ring. Signal colours stay off the route.
+- Mobile tab bar shows the open-alert count as a small pill on Alerts.
+- Icons use one stroke weight, 1.6.

@@ -20,9 +20,9 @@ export default function OverviewPage() {
       {isLoading ? <div className="skeleton" style={{ height: 74 }} /> : (
         <section className="panel ledger" aria-label="Fleet totals">
           <p className="ledger-lede">
-            <span className="num">{fmt(t.vehicles)}</span> vehicles made <span className="num">{fmt(t.trips)}</span> trips and drove{' '}
-            <span className="num">{fmt(t.km)} km</span>, burning <span className="num">{fmt(t.fuel_l)} L</span> of fuel.
-            Engines idled for <span className="num">{fmt(t.idle_hours)} h</span> and drivers braked hard <span className="num">{fmt(t.harsh_brakes)}</span> times.
+            <Link to="/vehicles"><span className="num">{fmt(t.vehicles)}</span> vehicles</Link> made <Link to="/trips"><span className="num">{fmt(t.trips)}</span> trips</Link> and drove{' '}
+            <span className="num">{fmt(t.km)} km</span>, burning about <span className="num">{fmt(t.fuel_l)} L</span> of fuel.
+            Engines <Link to="/trips?sort=idle_s:desc">idled for <span className="num">{fmt(t.idle_hours)} h</span></Link> and drivers <Link to="/trips?sort=harsh_brakes:desc">braked hard <span className="num">{fmt(t.harsh_brakes)}</span> times</Link>.
           </p>
           <p className="small muted">
             From <span className="num">{fmt(t.readings)}</span> sensor readings, about one per second while driving. Fuel is logged or estimated from air flow.
@@ -55,7 +55,7 @@ export default function OverviewPage() {
                     <td>{{ ICE: 'Petrol (ICE)', HEV: 'Hybrid (HEV)', PHEV: 'Plug-in hybrid (PHEV)', EV: 'Electric (EV)' }[p.powertrain] || p.powertrain}</td>
                     <td className="r num">{fmt(p.vehicles)}</td>
                     <td className="r num">{fmt(p.km)} km</td>
-                    <td className="r num">{fmt(p.litres_per_100km, 2)}</td>
+                    <td className="r num">{p.powertrain === 'EV' ? <span className="muted">electric</span> : fmt(p.litres_per_100km, 2)}</td>
                     <td aria-hidden="true"><div style={{ height: 8, width: `${((p.litres_per_100km || 0) / max) * 100}%`, background: 'var(--series-1)', borderRadius: 2 }} /></td>
                   </tr>
                 );

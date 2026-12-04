@@ -63,6 +63,22 @@ describe('alerts', () => {
     expect(call.query_params).toEqual({ speed: 120, idle: 600, brakes: 3 });
   });
 
+  it('applies a visitor\'s own thresholds to their request only', async () => {
+    const { app, ch } = setup({ trips: [trip({ max_speed: 115 })] });
+    const res = await request(app).get('/api/alerts?speeding=110&idling=off');
+    expect(res.body.counts.speeding).toBe(1);
+    const call = ch.calls.find((c) => /HAVING/.test(c.query));
+    expect(call.query_params).toMatchObject({ speed: 110, idle: 1e9 });
+    const rules = await request(app).get('/api/rules?speeding=110');
+    expect(rules.body.rules.find((r) => r.key === 'speeding')).toMatchObject({ threshold: 110, default_threshold: 120, custom: true });
+  });
+
+  it('ignores invalid visitor thresholds', async () => {
+    const { app, ch } = setup();
+    await request(app).get('/api/alerts?speeding=-5');
+    expect(ch.calls.find((c) => /HAVING/.test(c.query)).query_params.speed).toBe(120);
+  });
+
   it('hides acknowledged alerts from the open list', async () => {
     const { app } = setup({ trips: [trip({ max_speed: 131 })], acks: [{ veh_id: 8, trip: 706, rule_key: 'speeding' }] });
     const open = await request(app).get('/api/alerts?status=open');

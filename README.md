@@ -14,7 +14,7 @@
 |---|---|
 | **Live** | Watch 60 vehicles move on a map. The **andon strip** at the top has one light per vehicle: green when driving, amber when idling, grey when parked, red when its current trip broke a rule. Click a light to fly to the car and see its speed, rpm, fuel rate and battery. |
 | **Overview** | Fleet KPIs, distance and harsh brakes per day, fuel efficiency by powertrain, and a live **benchmark** of raw data vs the materialized view. |
-| **Alerts** | Trips that broke a rule (speeding > 120 km/h, > 10 min idling, ≥ 3 harsh brakes). Edit a threshold and the alerts are recalculated instantly. Acknowledge an alert with a note. |
+| **Alerts** | Trips that broke a rule (speeding > 120 km/h, > 10 min idling, ≥ 3 harsh brakes). Edit a threshold and the alerts are recalculated instantly (your edits stay in your browser, so other visitors still see the defaults). Acknowledge an alert with a note. |
 | **Trips** | All 6,631 trips in a sortable, filterable table that only renders the visible rows. |
 | **Trip replay** | Play a trip back on the map at 10–60× speed, with a speed chart, the speeding line and every harsh brake marked. Click a brake to jump to it. |
 | **Vehicles** | 349 vehicles (petrol, hybrid, plug-in, electric) with their totals and history. |
@@ -72,7 +72,7 @@ npm install
 cp .env.example .env          # point DATABASE_URL and CLICKHOUSE_URL at your servers
 npm run setup-db              # creates tables, loads data/ into both databases (~30 s)
 npm run dev                   # API on :3001, website on http://localhost:5173
-npm test                      # 28 tests (SQL guard, API routes, AI fallback and timeouts)
+npm test                      # 30 tests (SQL guard, API routes, AI fallback and timeouts)
 ```
 
 To rebuild the data from the original dataset: download the weekly CSVs from [github.com/gsoh/VED](https://github.com/gsoh/VED), then run `python data-prep/prepare.py <csv-folder> <xlsx-folder>`.

@@ -81,7 +81,7 @@ export function fleetRoutes({ ch, pg }) {
         FROM fleet_daily WHERE veh_id = {id:UInt16} GROUP BY day ORDER BY day`, { id }),
       chQuery(ch, `${TRIP_SUMMARY_SQL} WHERE veh_id = {id:UInt16}
         GROUP BY veh_id, trip ORDER BY started_at DESC`, { id }),
-      getRules(pg),
+      getRules(pg, req.query),
     ]);
     res.json({
       vehicle,

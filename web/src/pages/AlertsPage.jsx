@@ -1,49 +1,74 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, SlidersHorizontal, Undo2 } from 'lucide-react';
+import { Check, ChevronDown, Search, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { api, useAlerts, useRules } from '../api.js';
 import VirtualTable from '../components/VirtualTable.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
-import { alertValue, fmt, fmtDateTime, RULE_TONE } from '../format.js';
+import { resetRuleOverrides, setRuleOverride, useRuleOverrides } from '../rules.js';
+import { alertValue, fmt, fmtDateTime, RULE_TONE, ruleText } from '../format.js';
 
 // Idling is stored in seconds but people think in minutes, so the form shows minutes
 const RULE_UI = {
-  speeding: { unit: 'km/h top speed', toForm: (v) => v, toApi: (v) => v },
-  idling: { unit: 'minutes idle in one trip', toForm: (v) => v / 60, toApi: (v) => v * 60 },
-  harsh_braking: { unit: 'harsh brakes in one trip', toForm: (v) => v, toApi: (v) => v },
+  speeding: { prefix: 'over', unit: 'km/h', toForm: (v) => v, toApi: (v) => v },
+  idling: { prefix: 'over', unit: 'min idle in one trip', toForm: (v) => v / 60, toApi: (v) => Math.round(v * 60) },
+  harsh_braking: { prefix: 'at least', unit: 'harsh brakes in one trip', toForm: (v) => v, toApi: (v) => Math.round(v) },
 };
 
 function RuleRow({ rule }) {
-  const qc = useQueryClient();
   const ui = RULE_UI[rule.key];
   const [value, setValue] = useState(String(ui.toForm(rule.threshold)));
-  const save = useMutation({
-    mutationFn: (body) => api(`/rules/${rule.key}`, { method: 'PUT', body: JSON.stringify(body) }),
-    onSuccess: () => { qc.invalidateQueries(); },
-  });
-  const changed = Number(value) !== ui.toForm(rule.threshold);
-  const valid = Number(value) > 0 && ui.toApi(Number(value)) <= 10000;
+  const n = Number(value);
+  const problem = value.trim() === '' ? 'Enter a number.' : !(n > 0) ? 'Enter a number above 0.' : ui.toApi(n) > 10000 ? 'That is too high.' : null;
+  const changed = !problem && ui.toApi(n) !== rule.threshold;
   return (
     <tr>
       <td><span className={`badge ${RULE_TONE[rule.key]}`}>{rule.label}</span></td>
       <td>
-        <form style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }} onSubmit={(e) => { e.preventDefault(); if (valid) save.mutate({ threshold: ui.toApi(Number(value)) }); }}>
-          <label className="sr-only" htmlFor={`rule-${rule.key}`}>{rule.label} threshold</label>
-          <span className="small muted">over</span>
-          <input id={`rule-${rule.key}`} name={`rule-${rule.key}`} className="input num" type="number" min={1} step="any" value={value} onChange={(e) => setValue(e.target.value)} style={{ width: 80 }} aria-invalid={!valid} />
+        <form className="rule-form" onSubmit={(e) => { e.preventDefault(); if (!problem) setRuleOverride(rule.key, ui.toApi(n)); }}>
+          <label className="small muted" htmlFor={`rule-${rule.key}`}>{ui.prefix}</label>
+          <input id={`rule-${rule.key}`} name={`rule-${rule.key}`} className="input num" type="number" min={1} step="any" value={value}
+            onChange={(e) => setValue(e.target.value)} style={{ width: 80 }} aria-invalid={Boolean(problem)} aria-describedby={`rule-${rule.key}-help`} />
           <span className="small muted">{ui.unit}</span>
-          {changed && <button type="submit" className="btn primary" disabled={!valid || save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</button>}
+          {changed && <button type="submit" className="btn primary">Apply</button>}
         </form>
-        {save.isError && <span className="small" style={{ color: 'var(--stop)' }}>{save.error.message}</span>}
+        <div id={`rule-${rule.key}-help`} className="small" role={problem ? 'alert' : undefined} style={{ color: problem ? 'var(--stop)' : 'var(--ink-2)' }}>
+          {problem || (rule.custom ? `Your setting. Default: ${ruleText(rule.key, rule.default_threshold)}.` : 'Default setting.')}
+        </div>
       </td>
       <td className="r">
         <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
-          <input type="checkbox" checked={rule.enabled} disabled={save.isPending} onChange={(e) => save.mutate({ enabled: e.target.checked })} style={{ accentColor: 'var(--action)' }} />
+          <input type="checkbox" checked={rule.enabled} onChange={(e) => setRuleOverride(rule.key, e.target.checked ? undefined : 'off')} style={{ accentColor: 'var(--action)' }} />
           <span className="small">{rule.enabled ? 'On' : 'Off'}</span>
         </label>
       </td>
     </tr>
+  );
+}
+
+function RulesPanel({ open, onToggle }) {
+  const rules = useRules();
+  const overrides = useRuleOverrides();
+  const custom = Object.keys(overrides).length > 0;
+  return (
+    <section className="panel rules" id="rules">
+      <button type="button" className="panel-head rules-toggle" aria-expanded={open} aria-controls="rules-body" onClick={onToggle}>
+        <h2><SlidersHorizontal size={15} aria-hidden="true" /> Alert rules</h2>
+        <span className="small muted">{custom ? 'Using your own thresholds' : 'Default thresholds'}</span>
+        <ChevronDown size={16} aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 160ms var(--ease-out)' }} />
+      </button>
+      {open && (
+        <div id="rules-body">
+          <p className="panel-body small muted" style={{ paddingBottom: 0 }}>
+            Changes apply only in your browser, so you can try stricter or looser rules without changing the demo for anyone else.
+          </p>
+          <table className="table">
+            <tbody>{rules.data?.rules.map((r) => <RuleRow key={`${r.key}-${r.threshold}-${r.enabled}`} rule={r} />)}</tbody>
+          </table>
+          {custom && <div className="panel-body"><button type="button" className="btn" onClick={resetRuleOverrides}>Reset to defaults</button></div>}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -65,22 +90,28 @@ export function AckControl({ alert, onDone }) {
       qc.invalidateQueries({ queryKey: ['alerts'] });
     },
   });
+  const failure = ack.isError && (
+    <span className="small ack-error" role="alert">Couldn't save. {/too many/i.test(ack.error.message) ? 'Too many changes, wait a minute.' : 'Try again.'}</span>
+  );
   if (alert.acknowledged) {
     return (
-      <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-        <span className="badge run" title={alert.note || ''}><Check size={12} /> Acknowledged</span>
+      <span className="ack-done">
+        <span className="badge run"><Check size={12} aria-hidden="true" /> Acknowledged</span>
+        {alert.note && <span className="ack-note" title={alert.note}>“{alert.note}”</span>}
         <button type="button" className="btn ghost" style={{ height: 26 }} onClick={() => ack.mutate('DELETE')} aria-label={`Reopen ${alert.rule_label} alert for ${alert.name}`}><Undo2 size={14} /></button>
+        {failure}
       </span>
     );
   }
   if (!open) {
-    return <button type="button" className="btn" style={{ height: 26 }} onClick={() => setOpen(true)}>Acknowledge</button>;
+    return <button type="button" className="btn quiet" onClick={() => setOpen(true)}>Acknowledge</button>;
   }
   return (
-    <form style={{ display: 'flex', gap: 4 }} onSubmit={(e) => { e.preventDefault(); ack.mutate('POST'); }}>
+    <form style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }} onSubmit={(e) => { e.preventDefault(); ack.mutate('POST'); }}>
       <label className="sr-only" htmlFor={`note-${alert.id}`}>Note</label>
       <input id={`note-${alert.id}`} name="note" autoComplete="off" autoFocus className="input" style={{ height: 26, width: 150 }} placeholder="Note (optional)…" maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }} />
       <button type="submit" className="btn primary" style={{ height: 26 }} disabled={ack.isPending}>{ack.isPending ? 'Saving…' : 'Save'}</button>
+      {failure}
     </form>
   );
 }
@@ -113,24 +144,25 @@ export default function AlertsPage() {
   const rule = params.get('rule') || 'all';
   const update = (key, value, fallback) => {
     const next = new URLSearchParams(params);
-    if (value === fallback) next.delete(key); else next.set(key, value);
+    if (value === fallback || value === '') next.delete(key); else next.set(key, value);
     setParams(next, { replace: true });
   };
-  const setStatus = (v) => update('status', v, 'open');
-  const setRule = (v) => update('rule', v, 'all');
+  const [query, setQuery] = useState(params.get('q') || '');
+  const q = useDeferredValue(query.trim().toLowerCase());
+  const [rulesOpen, setRulesOpen] = useState(params.get('rules') === '1');
   const { data, isLoading, isError, error, refetch } = useAlerts(status);
-  const rules = useRules();
   const navigate = useNavigate();
   const { toast, notify, close } = useToast();
-  const rows = useMemo(() => (data?.alerts || []).filter((a) => rule === 'all' || a.rule_key === rule), [data, rule]);
+  const rows = useMemo(() => (data?.alerts || []).filter((a) => (rule === 'all' || a.rule_key === rule)
+    && (!q || a.name.toLowerCase().includes(q) || String(a.trip).includes(q))), [data, rule, q]);
 
   const columns = [
-    { key: 'started_at', label: 'Trip started (UTC)', width: '150px', render: (r) => fmtDateTime(r.started_at), num: true },
+    { key: 'started_at', label: 'Trip started', width: '130px', render: (r) => fmtDateTime(r.started_at), num: true },
     { key: 'rule_key', label: 'Rule', width: '130px', render: (r) => <span className={`badge ${RULE_TONE[r.rule_key]}`}>{r.rule_label}</span>, hideInCard: true },
     { key: 'name', label: 'Vehicle', width: '100px', sortValue: (r) => r.veh_id, hideInCard: true },
     { key: 'value', label: 'Measured', width: '150px', align: 'right', render: alertValue },
     { key: 'km', label: 'Trip', width: '90px', align: 'right', render: (r) => `${fmt(r.km, 1)} km` },
-    { key: 'acknowledged', label: 'Status', width: 'minmax(260px, 1fr)', sortValue: (r) => Number(r.acknowledged), render: (r) => <AckControl alert={r} onDone={notify} />, wideInCard: true },
+    { key: 'acknowledged', label: 'Status', width: 'minmax(220px, 360px)', sortValue: (r) => Number(r.acknowledged), render: (r) => <AckControl alert={r} onDone={notify} />, wideInCard: true },
   ];
 
   return (
@@ -138,7 +170,7 @@ export default function AlertsPage() {
       <div className="page-head">
         <div>
           <h1>Alerts</h1>
-          <p>Trips that broke a rule. Open a row to replay the trip, or acknowledge it with a note.</p>
+          <p className="num small">{data ? `${fmt(data.total)} ${status === 'all' ? '' : status} · ${fmt(data.counts.speeding)} speeding · ${fmt(data.counts.idling)} long idling · ${fmt(data.counts.harsh_braking)} harsh braking` : ' '}</p>
         </div>
       </div>
 
@@ -146,43 +178,44 @@ export default function AlertsPage() {
         <div className="toolbar">
           <div className="tabs" role="group" aria-label="Alert status">
             {['open', 'acknowledged', 'all'].map((s) => (
-              <button key={s} type="button" aria-pressed={status === s} onClick={() => setStatus(s)}>{s[0].toUpperCase() + s.slice(1)}</button>
+              <button key={s} type="button" aria-pressed={status === s} onClick={() => update('status', s, 'open')}>{s[0].toUpperCase() + s.slice(1)}</button>
             ))}
           </div>
           <label className="sr-only" htmlFor="rule-filter">Filter by rule</label>
-          <select id="rule-filter" className="select" value={rule} onChange={(e) => setRule(e.target.value)}>
+          <select id="rule-filter" className="select" value={rule} onChange={(e) => update('rule', e.target.value, 'all')}>
             <option value="all">All rules</option>
-            <option value="speeding">Speeding {data ? `(${data.counts.speeding})` : ''}</option>
-            <option value="idling">Long idling {data ? `(${data.counts.idling})` : ''}</option>
-            <option value="harsh_braking">Harsh braking {data ? `(${data.counts.harsh_braking})` : ''}</option>
+            <option value="speeding">Speeding</option>
+            <option value="idling">Long idling</option>
+            <option value="harsh_braking">Harsh braking</option>
           </select>
+          <div className="search">
+            <Search size={15} aria-hidden="true" />
+            <label className="sr-only" htmlFor="alert-search">Find a vehicle or trip</label>
+            <input id="alert-search" name="alert-search" className="input" autoComplete="off" placeholder="Vehicle or trip…" value={query}
+              onChange={(e) => { setQuery(e.target.value); update('q', e.target.value.trim(), ''); }} />
+          </div>
+          <span className="grow" />
+          <button type="button" className="btn" onClick={() => { setRulesOpen(true); setTimeout(() => document.getElementById('rules')?.scrollIntoView({ behavior: 'smooth' }), 0); }}>
+            <SlidersHorizontal size={14} aria-hidden="true" /> Rules
+          </button>
         </div>
         {isError && <div className="panel-body"><ErrorBox what="alerts" error={error} onRetry={refetch} /></div>}
         {isLoading ? <div className="panel-body"><div className="skeleton" style={{ height: 420 }} /></div> : !isError && (
           rows.length === 0 ? (
             <div className="empty">
               <b>{status === 'acknowledged' ? 'No acknowledged alerts yet' : 'No alerts match'}</b>
-              <span className="small">{status === 'acknowledged' ? 'Acknowledge an open alert and it moves here.' : 'Try another rule, or change a threshold in the rules below.'}</span>
-              {status !== 'open' && <button type="button" className="btn" onClick={() => setStatus('open')}>Show open alerts</button>}
+              <span className="small">{status === 'acknowledged' ? 'Acknowledge an open alert and it moves here.' : 'Try another rule or vehicle, or change a threshold in the rules.'}</span>
+              {status !== 'open' && <button type="button" className="btn" onClick={() => update('status', 'open', 'open')}>Show open alerts</button>}
             </div>
           ) : (
-            <VirtualTable columns={columns} rows={rows} rowLabel="Alerts" initialSort={{ key: 'started_at', dir: 'desc' }} height="calc(100vh - 300px)"
-              onRowClick={(r) => navigate(`/trips/${r.veh_id}/${r.trip}?alert=${r.rule_key}`)}
+            <VirtualTable columns={columns} rows={rows} rowLabel="Alerts" initialSort={{ key: 'started_at', dir: 'desc' }} height="calc(100vh - 330px)"
+              onRowClick={(r) => navigate(`/trips/${r.veh_id}/${r.trip}?alert=${r.rule_key}`, { state: { from: `/alerts?${params.toString()}`, label: 'Alerts' } })}
               cardTitle={(r) => <><span className={`badge ${RULE_TONE[r.rule_key]}`}>{r.rule_label}</span> {r.name}</>} />
           )
         )}
       </section>
 
-      <details className="panel rules">
-        <summary className="panel-head">
-          <h2><SlidersHorizontal size={15} aria-hidden="true" /> Alert rules ({rules.data ? rules.data.rules.filter((r) => r.enabled).length : '…'} on)</h2>
-          <span className="small muted">Changing a rule recalculates every alert at once</span>
-        </summary>
-        <table className="table">
-          <tbody>{rules.data?.rules.map((r) => <RuleRow key={`${r.key}-${r.updated_at}`} rule={r} />)}</tbody>
-        </table>
-      </details>
-
+      <RulesPanel open={rulesOpen} onToggle={() => setRulesOpen((o) => !o)} />
       <Toast toast={toast} onClose={close} />
     </div>
   );

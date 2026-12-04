@@ -1,6 +1,6 @@
 // Leaflet map with one square marker per vehicle. Markers glide between the
 // 2-second position updates with a CSS transition (turned off while zooming).
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import L from 'leaflet';
 import { MapContainer, Marker, TileLayer, Polyline, CircleMarker, Tooltip, useMap } from 'react-leaflet';
 
@@ -53,12 +53,25 @@ function FitBounds({ points }) {
   return null;
 }
 
+// Fit the map to the fleet once, when the first positions arrive (not on every update)
+function FitFleetOnce({ vehicles }) {
+  const map = useMap();
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (done || vehicles.length === 0) return;
+    map.fitBounds(L.latLngBounds(vehicles.map((v) => [v.lat, v.lon])), { padding: [40, 40], maxZoom: 14 });
+    setDone(true);
+  }, [map, vehicles, done]);
+  return null;
+}
+
 export function LiveMap({ vehicles, selectedId, onSelect, flyTarget }) {
   return (
     <MapContainer center={ANN_ARBOR} zoom={12} className="map" preferCanvas={false} aria-label="Live map of vehicles">
       <TileLayer url={TILES} attribution={ATTRIBUTION} maxZoom={16} />
       <TileLayer url={LABELS} maxZoom={16} />
       <ZoomGuard />
+      <FitFleetOnce vehicles={vehicles} />
       <FlyTo target={flyTarget} />
       {vehicles.map((v) => (
         <Marker
@@ -66,7 +79,7 @@ export function LiveMap({ vehicles, selectedId, onSelect, flyTarget }) {
           position={[v.lat, v.lon]}
           icon={vehicleIcon(v.alert ? 'alert' : v.status, v.veh_id === selectedId)}
           eventHandlers={{ click: () => onSelect(v.veh_id) }}
-          keyboard
+          keyboard={false}
           title={v.name}
           zIndexOffset={v.veh_id === selectedId ? 1000 : 0}
         />
@@ -84,17 +97,18 @@ export function TripMap({ points, cursor }) {
       <TileLayer url={TILES} attribution={ATTRIBUTION} maxZoom={16} />
       <TileLayer url={LABELS} maxZoom={16} />
       <FitBounds points={line} />
+      <div className="map-key" aria-hidden="true"><span><i className="k start" />Start</span><span><i className="k end" />End</span><span><i className="k now" />Now</span><span><i className="k brake" />Harsh brake</span></div>
       <Polyline positions={line} pathOptions={{ color: '#24557f', weight: 4, opacity: 0.85 }} />
-      {line.length > 0 && <CircleMarker center={line[0]} radius={6} pathOptions={{ color: '#fff', weight: 2, fillColor: '#1e8e3e', fillOpacity: 1 }}><Tooltip>Start</Tooltip></CircleMarker>}
-      {line.length > 0 && <CircleMarker center={line[line.length - 1]} radius={6} pathOptions={{ color: '#fff', weight: 2, fillColor: '#14202b', fillOpacity: 1 }}><Tooltip>End</Tooltip></CircleMarker>}
       {brakes.map((p) => (
         <CircleMarker key={p.ts} center={[p.lat, p.lon]} radius={7} pathOptions={{ color: '#c62828', weight: 2, fillColor: '#fff', fillOpacity: 1 }}>
           <Tooltip>Harsh brake: {p.accel} km/h per second</Tooltip>
         </CircleMarker>
       ))}
       {current && (
-        <CircleMarker center={[current.lat, current.lon]} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: '#f2a900', fillOpacity: 1 }} />
+        <CircleMarker center={[current.lat, current.lon]} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: '#14202b', fillOpacity: 1 }}><Tooltip>Now</Tooltip></CircleMarker>
       )}
+      {line.length > 0 && <CircleMarker center={line[0]} radius={6} pathOptions={{ color: '#24557f', weight: 3, fillColor: '#fff', fillOpacity: 1 }}><Tooltip>Start</Tooltip></CircleMarker>}
+      {line.length > 0 && <CircleMarker center={line[line.length - 1]} radius={6} pathOptions={{ color: '#fff', weight: 2, fillColor: '#24557f', fillOpacity: 1 }}><Tooltip>End</Tooltip></CircleMarker>}
     </MapContainer>
   );
 }

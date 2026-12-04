@@ -6,7 +6,7 @@ Read this before any interview. It explains every part of the project in simple 
 
 ## 1. The project in 30 seconds (say this out loud)
 
-> "FleetPulse is a real-time fleet analytics dashboard built on real driving data: 4.4 million OBD-II readings from 349 cars in Michigan. It shows vehicles moving on a live map, flags speeding, long idling and harsh braking automatically, lets you replay any trip second by second, and has an AI chat that turns plain-English questions into SQL. The frontend is React, the API is Node and Express, PostgreSQL stores the things people edit, like alert rules and acknowledgements, and ClickHouse stores the millions of sensor readings. A materialized view made the main dashboard query about 17 times faster, because it reads 4,931 pre-aggregated rows instead of 4.4 million."
+> "FleetPulse is a real-time fleet analytics dashboard built on real driving data: 4.4 million OBD-II readings from 349 cars in Michigan. It shows vehicles moving on a live map, flags speeding, long idling and harsh braking automatically, lets you replay any trip second by second, and has an "Ask your fleet" page that turns plain-English questions into SQL. The frontend is React, the API is Node and Express, PostgreSQL stores the things people edit, like alert rules and acknowledgements, and ClickHouse stores the millions of sensor readings. A materialized view made the main dashboard query about 17 times faster, because it reads 4,931 pre-aggregated rows instead of 4.4 million."
 
 ---
 
@@ -63,7 +63,7 @@ The tables use **`AggregatingMergeTree`** with `SimpleAggregateFunction(sum/max/
 | `GET /api/trips`, `/trips/:veh/:trip` | All trip summaries; the points of one trip, downsampled to ≤ 1,500 but always keeping harsh brakes |
 | `GET /api/alerts` | Trips that break an enabled rule, minus acknowledged ones |
 | `POST/DELETE /api/alerts/ack` | Acknowledge or reopen an alert (Postgres) |
-| `GET/PUT /api/rules/:key` | Read or change a threshold (Postgres) |
+| `GET/PUT /api/rules/:key` | Read the default thresholds (Postgres). The live site keeps the defaults fixed: a visitor's edits stay in their own browser and travel as query parameters, e.g. `?speeding=110&harsh_braking=off` |
 | `POST /api/ask` | AI chat (text-to-SQL) |
 | `GET /api/benchmark` | Times the raw vs materialized query |
 
@@ -81,7 +81,7 @@ There is no background process. `loopPosition = Date.now() % 60 minutes`. For ea
 
 ### How alerts work
 
-Rules live in Postgres (`speeding 120 km/h`, `idling 600 s`, `harsh_braking 3`). The alerts endpoint sends the thresholds as parameters to one ClickHouse query on `trip_summary` (`HAVING max_speed > {speed} OR idle_s > {idle} OR harsh_brakes >= {brakes}`). It then removes the alerts already acknowledged in Postgres. Changing a threshold changes the alerts immediately, without any data being rewritten.
+Rules live in Postgres (`speeding 120 km/h`, `idling 600 s`, `harsh_braking 3`). The alerts endpoint sends the thresholds as parameters to one ClickHouse query on `trip_summary` (`HAVING max_speed > {speed} OR idle_s > {idle} OR harsh_brakes >= {brakes}`). It then removes the alerts already acknowledged in Postgres. Changing a threshold changes the alerts immediately, without any data being rewritten. On the public site each visitor's edits are saved in their browser (localStorage) and sent with every request, so one visitor can't change what another sees.
 
 ---
 
@@ -112,7 +112,7 @@ Rules live in Postgres (`speeding 120 km/h`, `idling 600 s`, `harsh_braking 3`).
 
 ## 7. Testing and CI
 
-- **28 tests** with **Vitest** + **Supertest**. They cover the SQL guard (allowed and blocked queries), every main API route (using fake databases), the replay clock, downsampling and the Gemini fallback logic.
+- **30 tests** with **Vitest** + **Supertest**. They cover the SQL guard (allowed and blocked queries), every main API route (using fake databases), the replay clock, downsampling and the Gemini fallback logic.
 - **GitHub Actions** runs lint → tests → build on every push.
 
 ---

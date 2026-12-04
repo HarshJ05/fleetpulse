@@ -38,7 +38,7 @@ export default function VehiclesPage() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Vehicles</h1><p>All {data ? fmt(data.vehicles.length) : ''} vehicles with their totals for the 8 weeks.</p></div>
+        <div><h1>Vehicles</h1><p className="num small">{data ? `${fmt(data.vehicles.length)} vehicles · Nov 1 – Dec 26 2017` : ' '}</p></div>
       </div>
       <section className="panel">
         <div className="toolbar">
