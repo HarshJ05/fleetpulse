@@ -92,7 +92,7 @@ Rules live in Postgres (`speeding 120 km/h`, `idling 600 s`, `harsh_braking 3`).
 3. **ClickHouse runs it with `readonly=2`** plus time, row and memory limits. Even if the guard missed something, the database refuses writes. This is **defence in depth**.
 4. The frontend draws a bar or line chart, the table, and shows the exact SQL that ran.
 
-**If Gemini is busy:** it retries with backoff, then tries the fallback models. **Without an API key:** demo mode matches your question to six prepared questions by shared words.
+**If Gemini is slow or busy:** each call has a 18 s time limit and the whole request a 40 s budget; it retries, then tries the fallback models. **Without an API key:** demo mode matches your question to six prepared questions by shared words.
 
 **Likely question:** "What if the AI writes `DROP TABLE`?" → the guard blocks the word DROP, and even if it didn't, the database is in read-only mode for that query. There's a test for it in `tests/sqlGuard.test.js`.
 
@@ -112,7 +112,7 @@ Rules live in Postgres (`speeding 120 km/h`, `idling 600 s`, `harsh_braking 3`).
 
 ## 7. Testing and CI
 
-- **27 tests** with **Vitest** + **Supertest**. They cover the SQL guard (allowed and blocked queries), every main API route (using fake databases), the replay clock, downsampling and the Gemini fallback logic.
+- **28 tests** with **Vitest** + **Supertest**. They cover the SQL guard (allowed and blocked queries), every main API route (using fake databases), the replay clock, downsampling and the Gemini fallback logic.
 - **GitHub Actions** runs lint → tests → build on every push.
 
 ---
@@ -138,4 +138,4 @@ Rules live in Postgres (`speeding 120 km/h`, `idling 600 s`, `harsh_braking 3`).
 - **≈18×** faster, **898×** fewer rows with the materialized view
 - **60** vehicles in the live loop, updated every **2 s**
 - **479** alerts at default thresholds: 224 speeding, 106 idling, 149 harsh braking
-- **27** tests · **7** pages · **2** databases
+- **28** tests · **7** pages · **2** databases

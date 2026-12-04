@@ -2,7 +2,7 @@
 
 **Real-time connected-vehicle analytics on real driving data.** A live map, automatic alerts, second-by-second trip replay and an AI chat that answers questions about the fleet. It runs on **4.43 million real OBD-II readings** from **349 cars** driven in Ann Arbor, Michigan.
 
-**Live demo:** _link added after deployment_ · **Stack:** React · Node.js · Express · PostgreSQL · ClickHouse · Gemini
+**Live demo:** [fleetpulse-amber.vercel.app](https://fleetpulse-amber.vercel.app) · **Stack:** React · Node.js · Express · PostgreSQL · ClickHouse · Gemini
 
 [![CI](https://github.com/HarshJ05/fleetpulse/actions/workflows/ci.yml/badge.svg)](https://github.com/HarshJ05/fleetpulse/actions/workflows/ci.yml)
 
@@ -61,7 +61,7 @@ AI-written SQL is never trusted. It passes two layers before it runs:
 1. **`server/ai/sqlGuard.js`** accepts only a single `SELECT`/`WITH` statement on the approved tables. It rejects write and DDL keywords, `SETTINGS`/`FORMAT`/`INTO OUTFILE`, system tables, database prefixes and table functions that reach files, URLs or other servers (`url()`, `file()`, `s3()`, `remote()` …). It always wraps the query in `LIMIT 200`.
 2. **ClickHouse runs the query with `readonly=2`**, a 10 s time limit and row and memory caps, so even a query that slipped past layer 1 cannot write anything.
 
-Without a `GEMINI_API_KEY`, the chat runs in **demo mode** with six prepared questions, which go through the same guard. With a key, it uses `gemini-3.8-flash` and falls back to other models if one is busy.
+Without a `GEMINI_API_KEY`, the chat runs in **demo mode** with six prepared questions, which go through the same guard. With a key, it uses `gemini-3.5-flash-lite` (fastest) with low thinking, and falls back to bigger models if one is slow or busy.
 
 ## Run it locally
 
@@ -72,7 +72,7 @@ npm install
 cp .env.example .env          # point DATABASE_URL and CLICKHOUSE_URL at your servers
 npm run setup-db              # creates tables, loads data/ into both databases (~30 s)
 npm run dev                   # API on :3001, website on http://localhost:5173
-npm test                      # 27 tests (SQL guard, API routes, AI fallback and timeouts)
+npm test                      # 28 tests (SQL guard, API routes, AI fallback and timeouts)
 ```
 
 To rebuild the data from the original dataset: download the weekly CSVs from [github.com/gsoh/VED](https://github.com/gsoh/VED), then run `python data-prep/prepare.py <csv-folder> <xlsx-folder>`.

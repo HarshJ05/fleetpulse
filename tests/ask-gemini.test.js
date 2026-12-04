@@ -23,8 +23,16 @@ describe('callGemini', () => {
   });
   it('gives up within its time budget', async () => {
     let t = 0;
-    const fetchImpl = async () => { t += 13_000; return reply(503)(); };
+    const fetchImpl = async () => { t += 19_000; return reply(503)(); };
     await expect(callGemini('q', { GEMINI_API_KEY: 'k' }, fetchImpl, () => t)).rejects.toThrow(/busy/);
+  });
+  it('retries without the thinking setting if a model rejects it', async () => {
+    const bodies = [];
+    const fetchImpl = async (_url, opts) => { bodies.push(JSON.parse(opts.body)); return bodies.length === 1 ? reply(400)() : reply(200, answer)(); };
+    const out = await callGemini('q', { GEMINI_API_KEY: 'k', GEMINI_MODEL: 'm', GEMINI_FALLBACK_MODELS: '' }, fetchImpl);
+    expect(out.model).toBe('m');
+    expect(bodies[0].generationConfig.thinkingConfig).toBeDefined();
+    expect(bodies[1].generationConfig.thinkingConfig).toBeUndefined();
   });
   it('stops on an invalid key', async () => {
     await expect(callGemini('q', { GEMINI_API_KEY: 'bad' }, reply(403))).rejects.toThrow(/rejected/);

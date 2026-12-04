@@ -108,20 +108,27 @@ export function matchExample(question) {
 }
 
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
-const CALL_TIMEOUT_MS = 12_000;   // one Gemini call
-const TOTAL_BUDGET_MS = 24_000;   // all attempts together, so the request ends before the host's limit
+const CALL_TIMEOUT_MS = 18_000;   // one Gemini call
+const TOTAL_BUDGET_MS = 40_000;   // all attempts together, so the request ends before the host's 60 s limit
 
 // Calls Gemini with a time limit; if a model is slow, busy or retired, the next model is tried
 export async function callGemini(question, env = process.env, fetchImpl = fetch, now = Date.now) {
-  const models = [env.GEMINI_MODEL || 'gemini-3.8-flash',
-    ...(env.GEMINI_FALLBACK_MODELS || 'gemini-3.5-flash,gemini-3.5-flash-lite').split(',')]
+  // The lite model answers fastest and writes this kind of SQL well; bigger models are the fallback
+  const models = [env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+    ...(env.GEMINI_FALLBACK_MODELS || 'gemini-3.5-flash,gemini-3.8-flash').split(',')]
     .map((m) => m.trim()).filter((m, i, all) => m && all.indexOf(m) === i);
 
-  const body = {
+  // Ask for little "thinking": writing one SQL query doesn't need long reasoning, and it keeps answers fast.
+  // If a model doesn't accept that setting (HTTP 400), the same model is retried without it.
+  const makeBody = (lowThinking) => ({
     systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
     contents: [{ role: 'user', parts: [{ text: question }] }],
-    generationConfig: { temperature: 0.1, maxOutputTokens: 800, responseMimeType: 'application/json' },
-  };
+    generationConfig: {
+      temperature: 0.1, maxOutputTokens: 1200, responseMimeType: 'application/json',
+      ...(lowThinking ? { thinkingConfig: { thinkingLevel: 'low' } } : {}),
+    },
+  });
+  let lowThinking = true;
   const started = now();
   const errors = [];
   for (const model of models) {
@@ -133,7 +140,7 @@ export async function callGemini(question, env = process.env, fetchImpl = fetch,
         {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-goog-api-key': (env.GEMINI_API_KEY || '').trim() },
-          body: JSON.stringify(body),
+          body: JSON.stringify(makeBody(lowThinking)),
           signal: AbortSignal.timeout(Math.min(CALL_TIMEOUT_MS, left)),
         },
       ).catch((err) => ({ ok: false, status: err?.name === 'TimeoutError' ? 504 : 503 }));
@@ -144,6 +151,7 @@ export async function callGemini(question, env = process.env, fetchImpl = fetch,
         return { ...json, model };
       }
       errors.push(`${model}: ${res.status}`);
+      if (res.status === 400 && lowThinking) { lowThinking = false; attempt -= 1; continue; }
       if ([400, 401, 403].includes(res.status)) throw new Error(`Gemini rejected the request (${res.status})`);
       if (!RETRYABLE.has(res.status) || res.status === 504) break; // slow or retired model: go to the next one
       await new Promise((r) => setTimeout(r, 600));
