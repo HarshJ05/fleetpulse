@@ -6,9 +6,9 @@ import pg from 'pg';
 
 export function createClickHouse(env = process.env) {
   return createClient({
-    url: env.CLICKHOUSE_URL || 'http://localhost:8123',
-    username: env.CLICKHOUSE_USER || 'default',
-    password: env.CLICKHOUSE_PASSWORD || '',
+    url: (env.CLICKHOUSE_URL || 'http://localhost:8123').trim(),
+    username: (env.CLICKHOUSE_USER || 'default').trim(),
+    password: (env.CLICKHOUSE_PASSWORD || '').trim(), // pasted values often carry a stray space
     database: env.CLICKHOUSE_DB || 'fleetpulse',
     request_timeout: 60_000,
     clickhouse_settings: {

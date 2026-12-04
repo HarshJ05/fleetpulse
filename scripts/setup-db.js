@@ -48,8 +48,8 @@ async function count(ch, table) {
 async function setupClickHouse(vehicles) {
   const db = process.env.CLICKHOUSE_DB || 'fleetpulse';
   const admin = createClient({
-    url: process.env.CLICKHOUSE_URL, username: process.env.CLICKHOUSE_USER || 'default',
-    password: process.env.CLICKHOUSE_PASSWORD || '',
+    url: process.env.CLICKHOUSE_URL.trim(), username: (process.env.CLICKHOUSE_USER || 'default').trim(),
+    password: (process.env.CLICKHOUSE_PASSWORD || '').trim(),
   });
   await admin.command({ query: `CREATE DATABASE IF NOT EXISTS ${db}` });
   await admin.close();
