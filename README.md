@@ -47,12 +47,12 @@
 
 | What | Result |
 |---|---|
-| Daily fleet report from raw readings vs `fleet_daily` materialized view | **≈18× faster** (130–160 ms → 7–10 ms, median of 5 runs), **898× fewer rows read** (4,427,585 → 4,931) |
+| Daily fleet report from raw readings vs `fleet_daily` materialized view | **≈17× faster** (≈170 ms → ≈10 ms on ClickHouse Cloud, median of 5 runs), **898× fewer rows read** (4,427,585 → 4,931) |
 | `/api/live` (60 vehicles) | ~25 ms |
 | `/api/overview` (4 queries in parallel) | ~20–85 ms |
 | Trips table | 6,631 rows, ~20 DOM rows rendered at a time (virtualized) |
 
-The benchmark was measured on a local ClickHouse 24.8. You can rerun it on the Overview page ("Run benchmark").
+Measured on the live ClickHouse Cloud service (local ClickHouse 24.8 gave 17–19×). You can rerun it on the Overview page ("Run benchmark").
 
 ## AI chat safety (text-to-SQL)
 

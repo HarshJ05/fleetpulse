@@ -6,7 +6,7 @@ Read this before any interview. It explains every part of the project in simple 
 
 ## 1. The project in 30 seconds (say this out loud)
 
-> "FleetPulse is a real-time fleet analytics dashboard built on real driving data: 4.4 million OBD-II readings from 349 cars in Michigan. It shows vehicles moving on a live map, flags speeding, long idling and harsh braking automatically, lets you replay any trip second by second, and has an AI chat that turns plain-English questions into SQL. The frontend is React, the API is Node and Express, PostgreSQL stores the things people edit, like alert rules and acknowledgements, and ClickHouse stores the millions of sensor readings. A materialized view made the main dashboard query about 18 times faster, because it reads 4,931 pre-aggregated rows instead of 4.4 million."
+> "FleetPulse is a real-time fleet analytics dashboard built on real driving data: 4.4 million OBD-II readings from 349 cars in Michigan. It shows vehicles moving on a live map, flags speeding, long idling and harsh braking automatically, lets you replay any trip second by second, and has an AI chat that turns plain-English questions into SQL. The frontend is React, the API is Node and Express, PostgreSQL stores the things people edit, like alert rules and acknowledgements, and ClickHouse stores the millions of sensor readings. A materialized view made the main dashboard query about 17 times faster, because it reads 4,931 pre-aggregated rows instead of 4.4 million."
 
 ---
 
@@ -38,7 +38,7 @@ Read this before any interview. It explains every part of the project in simple 
 
 **Why not only Postgres?** You could store 4.4M rows in Postgres, but aggregating them on every page load would be slow, and real fleets produce billions of rows. **Why not only ClickHouse?** It isn't built for small frequent updates or transactions, like a manager acknowledging an alert.
 
-### Materialized views (the 18× speed-up)
+### Materialized views (the 17× speed-up)
 
 A **materialized view** in ClickHouse is a trigger: every time rows are inserted into `readings`, it also writes a summary into another table.
 
@@ -47,7 +47,7 @@ A **materialized view** in ClickHouse is a trigger: every time rows are inserted
 
 The tables use **`AggregatingMergeTree`** with `SimpleAggregateFunction(sum/max/min)`. ClickHouse merges partial rows in the background, which is why every query still does `GROUP BY ... sum()/max()`.
 
-**The measurement** (the Overview page → "Run benchmark" reruns it live): the same daily report from `readings` reads 4,427,585 rows in about 130–160 ms, while from `fleet_daily` it reads 4,931 rows in about 7–10 ms. That's about **18× faster and 898× fewer rows**.
+**The measurement** (the Overview page → "Run benchmark" reruns it live): the same daily report from `readings` reads 4,427,585 rows in about 170 ms, while from `fleet_daily` it reads 4,931 rows in about 10 ms (ClickHouse Cloud). That's about **17× faster and 898× fewer rows**.
 
 ---
 
@@ -120,7 +120,7 @@ Rules live in Postgres (`speeding 120 km/h`, `idling 600 s`, `harsh_braking 3`).
 ## 8. Likely interview questions (with answers)
 
 1. **Why ClickHouse over Postgres for readings?** It's a column store with compression, built for aggregations over huge append-only time series. The dashboard query reads 2 columns instead of whole rows. Postgres is better for transactional edits, so I use both.
-2. **What is a materialized view in ClickHouse?** An insert trigger that writes pre-aggregated rows into another table. It turned a 4.4M-row scan into a 4,931-row read, about 18× faster.
+2. **What is a materialized view in ClickHouse?** An insert trigger that writes pre-aggregated rows into another table. It turned a 4.4M-row scan into a 4,931-row read, about 17× faster.
 3. **Why does the query still use GROUP BY on the summary table?** AggregatingMergeTree merges partial rows in the background, at an unknown time. To be correct you always aggregate again when reading.
 4. **How do you prevent SQL injection?** Parameterized queries for user input. For AI-written SQL: a whitelist guard plus database-level read-only mode and limits.
 5. **How does the live map update?** Polling every 2 s with React Query. The server computes positions from the clock on a 60-minute replay loop. I'd use WebSockets/SSE with a real stream at scale.
@@ -135,7 +135,7 @@ Rules live in Postgres (`speeding 120 km/h`, `idling 600 s`, `harsh_braking 3`).
 ## 9. Numbers to remember
 
 - **4.43M** readings · **349** vehicles · **6,631** trips · **8** weeks · **34,504 km**
-- **≈18×** faster, **898×** fewer rows with the materialized view
+- **≈17×** faster, **898×** fewer rows with the materialized view
 - **60** vehicles in the live loop, updated every **2 s**
 - **479** alerts at default thresholds: 224 speeding, 106 idling, 149 harsh braking
 - **28** tests · **7** pages · **2** databases
