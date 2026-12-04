@@ -108,9 +108,11 @@ export function matchExample(question) {
 }
 
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
+const CALL_TIMEOUT_MS = 12_000;   // one Gemini call
+const TOTAL_BUDGET_MS = 24_000;   // all attempts together, so the request ends before the host's limit
 
-// Calls Gemini with retries; if a model is busy or retired, the next model is tried
-export async function callGemini(question, env = process.env, fetchImpl = fetch) {
+// Calls Gemini with a time limit; if a model is slow, busy or retired, the next model is tried
+export async function callGemini(question, env = process.env, fetchImpl = fetch, now = Date.now) {
   const models = [env.GEMINI_MODEL || 'gemini-3.8-flash',
     ...(env.GEMINI_FALLBACK_MODELS || 'gemini-3.5-flash,gemini-3.5-flash-lite').split(',')]
     .map((m) => m.trim()).filter((m, i, all) => m && all.indexOf(m) === i);
@@ -120,23 +122,31 @@ export async function callGemini(question, env = process.env, fetchImpl = fetch)
     contents: [{ role: 'user', parts: [{ text: question }] }],
     generationConfig: { temperature: 0.1, maxOutputTokens: 800, responseMimeType: 'application/json' },
   };
+  const started = now();
   const errors = [];
   for (const model of models) {
     for (let attempt = 0; attempt < 2; attempt++) {
+      const left = TOTAL_BUDGET_MS - (now() - started);
+      if (left < 2_000) throw new Error(`The AI model is busy right now, please try again (${errors.slice(-2).join('; ') || 'timed out'})`);
       const res = await fetchImpl(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, body: JSON.stringify(body) },
-      ).catch(() => ({ ok: false, status: 503 }));
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': (env.GEMINI_API_KEY || '').trim() },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(Math.min(CALL_TIMEOUT_MS, left)),
+        },
+      ).catch((err) => ({ ok: false, status: err?.name === 'TimeoutError' ? 504 : 503 }));
       if (res.ok) {
         const data = await res.json();
-        const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+        const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
         const json = JSON.parse(text.replace(/^```(?:json)?|```$/g, '').trim());
         return { ...json, model };
       }
       errors.push(`${model}: ${res.status}`);
       if ([400, 401, 403].includes(res.status)) throw new Error(`Gemini rejected the request (${res.status})`);
-      if (!RETRYABLE.has(res.status)) break;
-      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+      if (!RETRYABLE.has(res.status) || res.status === 504) break; // slow or retired model: go to the next one
+      await new Promise((r) => setTimeout(r, 600));
     }
   }
   throw new Error(`The AI model is busy right now, please try again (${errors.slice(-2).join('; ')})`);

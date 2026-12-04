@@ -13,6 +13,19 @@ describe('callGemini', () => {
     expect(out.sql).toBe('SELECT 1 FROM readings');
     expect(seen.filter((u) => u.includes('main-model')).length).toBe(2);
   });
+  it('moves to the next model when one times out', async () => {
+    const fetchImpl = async (url) => {
+      if (url.includes('slow-model')) { const e = new Error('t'); e.name = 'TimeoutError'; throw e; }
+      return reply(200, answer)();
+    };
+    const out = await callGemini('q', { GEMINI_API_KEY: 'k', GEMINI_MODEL: 'slow-model', GEMINI_FALLBACK_MODELS: 'fast-model' }, fetchImpl);
+    expect(out.model).toBe('fast-model');
+  });
+  it('gives up within its time budget', async () => {
+    let t = 0;
+    const fetchImpl = async () => { t += 13_000; return reply(503)(); };
+    await expect(callGemini('q', { GEMINI_API_KEY: 'k' }, fetchImpl, () => t)).rejects.toThrow(/busy/);
+  });
   it('stops on an invalid key', async () => {
     await expect(callGemini('q', { GEMINI_API_KEY: 'bad' }, reply(403))).rejects.toThrow(/rejected/);
   });

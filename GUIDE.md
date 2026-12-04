@@ -112,7 +112,7 @@ Rules live in Postgres (`speeding 120 km/h`, `idling 600 s`, `harsh_braking 3`).
 
 ## 7. Testing and CI
 
-- **25 tests** with **Vitest** + **Supertest**. They cover the SQL guard (allowed and blocked queries), every main API route (using fake databases), the replay clock, downsampling and the Gemini fallback logic.
+- **27 tests** with **Vitest** + **Supertest**. They cover the SQL guard (allowed and blocked queries), every main API route (using fake databases), the replay clock, downsampling and the Gemini fallback logic.
 - **GitHub Actions** runs lint → tests → build on every push.
 
 ---
@@ -138,4 +138,4 @@ Rules live in Postgres (`speeding 120 km/h`, `idling 600 s`, `harsh_braking 3`).
 - **≈18×** faster, **898×** fewer rows with the materialized view
 - **60** vehicles in the live loop, updated every **2 s**
 - **479** alerts at default thresholds: 224 speeding, 106 idling, 149 harsh braking
-- **25** tests · **7** pages · **2** databases
+- **27** tests · **7** pages · **2** databases
