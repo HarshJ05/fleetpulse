@@ -50,7 +50,7 @@ function NeedsAttention({ vehicles, onSelect }) {
   return (
     <section className="panel" aria-labelledby="calling-title" id="needs-attention" tabIndex={-1}>
       <div className="panel-head">
-        <h2 id="calling-title">Needs attention now</h2>
+        <h2 id="calling-title">Broke a rule on this trip</h2>
         <span className="small muted num">{calling.length} of {vehicles.length}</span>
       </div>
       {calling.length === 0 ? (
@@ -59,11 +59,12 @@ function NeedsAttention({ vehicles, onSelect }) {
         <ul className="calling">
           {calling.map((v) => (
             <li key={v.veh_id}>
-              <button type="button" onClick={() => onSelect(v.veh_id)} aria-label={`${v.name}: ${v.alerts.map((a) => `${a.rule_label} ${alertValue(a)}`).join(', ')}`}>
-                <i className="state-chip alert" aria-hidden="true" />
+              <button type="button" onClick={() => onSelect(v.veh_id)} aria-label={`${v.name}: ${v.alerts.map((a) => `${a.rule_label} ${alertValue(a)}`).join(', ')}. Now ${STATUS_LABEL[v.status].toLowerCase()} at ${v.speed_kmh} km/h`}>
+                <i className={`state-chip ${v.status}`} aria-hidden="true" />
                 <b>{v.name}</b>
                 <span className="why">
                   {v.alerts.map((a) => <span key={a.id} className="why-item">{a.rule_label} <span className="num">{alertValue(a)}</span></span>)}
+                  <span className="now small muted">Now {STATUS_LABEL[v.status].toLowerCase()} · <span className="num">{v.speed_kmh} km/h</span></span>
                 </span>
               </button>
             </li>

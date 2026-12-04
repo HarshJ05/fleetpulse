@@ -6,7 +6,8 @@ import { useAlerts, useRules, useTrip } from '../api.js';
 import ErrorBox from '../components/ErrorBox.jsx';
 import { AckControl, Toast, useToast } from './AlertsPage.jsx';
 import { TripMap } from '../components/FleetMap.jsx';
-import { alertValue, fmt, fmtDateTime, fmtDuration, fmtTime, RULE_TONE, ruleText, TZ_LABEL } from '../format.js';
+import { alertValue, fmt, fmtDateTime, fmtDuration, fmtTime, ruleText, TZ_LABEL } from '../format.js';
+import RuleBadge from '../components/RuleBadge.jsx';
 
 const SPEEDS = [10, 30, 60];
 const axis = { fontSize: 11, fill: '#4a5b6b', fontFamily: 'Fira Code, monospace' };
@@ -61,7 +62,7 @@ export default function TripPage() {
   const brakes = useMemo(() => points.filter((p) => p.harsh_brake === 1), [points]);
   const { cursor, setCursor, playing, setPlaying, speed, setSpeed } = usePlayback(points);
 
-  if (isError) return <div className="page"><Link to="/trips" className="btn ghost"><ArrowLeft size={15} /> Trips</Link><ErrorBox what="this trip" error={error} onRetry={refetch} /></div>;
+  if (isError) return <div className="page"><Link to="/trips" className="btn ghost"><ArrowLeft size={15} /> Trips</Link><ErrorBox what="this trip" error={error} onRetry={refetch} notFound={{ text: `Unit ${vehId} has no trip ${trip}.`, link: <Link to={`/vehicles/${vehId}`}>See this vehicle's trips</Link> }} /></div>;
   if (isLoading) return <div className="page"><div className="skeleton" style={{ height: 30, width: 300 }} /><div className="skeleton" style={{ height: 480 }} /></div>;
 
   const s = data.summary;
@@ -87,7 +88,7 @@ export default function TripPage() {
         <section className="panel trip-alerts" aria-label="Alerts on this trip">
           {tripAlerts.map((a) => (
             <div key={a.id} className={`trip-alert${search.get('alert') === a.rule_key ? ' focus' : ''}`}>
-              <span className={`badge ${RULE_TONE[a.rule_key]}`}>{a.rule_label}</span>
+              <RuleBadge rule={a.rule_key} label={a.rule_label} />
               <span><b className="num">{alertValue(a)}</b> <span className="muted small">rule: {ruleText(a.rule_key, a.threshold)}</span></span>
               <AckControl alert={a} onDone={notify} />
             </div>
@@ -97,11 +98,11 @@ export default function TripPage() {
 
       <section className="panel ledger trip-ledger" aria-label="Trip totals">
         <p>
-          <span className="num">{fmt(s.km, 1)} km</span> in <span className="num">{fmtDuration(s.minutes * 60)}</span> of driving,
-          top speed <span className="num">{fmt(s.max_speed)} km/h</span>, idling for <span className="num">{fmt(s.idle_s / 60, 1)} min</span>,{' '}
+          <span className="num">{fmt(s.km, 1)}&nbsp;km</span> in <span className="num">{fmtDuration(s.minutes * 60)}</span> of driving,
+          top speed <span className="num">{fmt(s.max_speed)}&nbsp;km/h</span>, idling for <span className="num">{fmt(s.idle_s / 60, 1)}&nbsp;min</span>,{' '}
           <span className="num">{fmt(s.harsh_brakes)}</span> harsh {s.harsh_brakes === 1 ? 'brake' : 'brakes'},{' '}
           {data.vehicle?.powertrain === 'EV' ? 'no fuel (electric).'
-            : s.fuel_l > 0 ? <><span className="num">{fmt(s.fuel_l, 2)} L</span> of fuel (est.).</>
+            : s.fuel_l > 0 ? <><span className="num">{fmt(s.fuel_l, 2)}&nbsp;L</span> of fuel (est.).</>
               : 'fuel not recorded for this trip.'}
         </p>
       </section>
@@ -140,7 +141,7 @@ export default function TripPage() {
                   {brakes.map((b) => (
                     <li key={b.ts}>
                       <button type="button" onClick={() => { setPlaying(false); setCursor(points.indexOf(b)); }}>
-                        <span>At <span className="num">{mmss(b.t)}</span> from {fmt(b.speed_kmh - b.accel)} km/h</span>
+                        <span>At <span className="num">{mmss(b.t)}</span> from {fmt(b.speed_kmh - b.accel)}&nbsp;km/h</span>
                         <span className="num" style={{ color: 'var(--stop)' }}>{fmt(b.accel, 1)} km/h/s</span>
                       </button>
                     </li>

@@ -93,6 +93,15 @@ describe('alerts', () => {
     expect((await request(app).post('/api/alerts/ack').send({ veh_id: 8, trip: 706, rule_key: 'speeding', note: 'Talked to driver' })).status).toBe(201);
   });
 
+  it('acknowledges several alerts in one request', async () => {
+    const { app } = setup({ trips: [trip({ max_speed: 131 })] });
+    expect((await request(app).post('/api/alerts/ack/bulk').send({ items: [] })).status).toBe(400);
+    const res = await request(app).post('/api/alerts/ack/bulk').send({ items: [{ veh_id: 8, trip: 706, rule_key: 'speeding' }], note: 'Checked' });
+    expect(res.status).toBe(201);
+    expect(res.body.count).toBe(1);
+    expect((await request(app).get('/api/alerts?status=acknowledged')).body.total).toBe(1);
+  });
+
   it('updates a rule threshold within limits', async () => {
     const { app } = setup();
     expect((await request(app).put('/api/rules/speeding').send({ threshold: 130 })).body.rule.threshold).toBe(130);

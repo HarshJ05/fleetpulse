@@ -336,7 +336,7 @@ pre.sql { background: #f1f4f7; border: 1px solid var(--line); border-radius: var
 @media (max-width: 1100px) { .trip-grid { grid-template-columns: 1fr; } }
 
 /* ---------- ask: query console ---------- */
-.ask-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.ask-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .ask-main { display: grid; gap: 16px; min-width: 0; }
 .query-bar { display: flex; align-items: center; gap: 0; background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 4px 4px 4px 0; }
 .query-bar:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px rgba(47, 123, 209, 0.15); }
@@ -349,7 +349,7 @@ pre.sql { background: #f1f4f7; border: 1px solid var(--line); border-radius: var
 .ask-examples button:hover { background: #f6f9fb; color: var(--action); }
 .ask-examples button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .ask-examples button:disabled { opacity: 0.6; cursor: progress; }
-@media (max-width: 1000px) { .ask-layout { grid-template-columns: 1fr; } .ask-examples { order: -1; } }
+
 .answer h2 { font-size: var(--t-md); }
 
 .jump-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -520,3 +520,36 @@ p, dd, li { text-wrap: pretty; }
 .ledger-lede a { color: inherit; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
 .ledger-lede a:hover { text-decoration-color: var(--action); color: var(--action); }
 svg.lucide { stroke-width: 1.6; }
+
+/* ---------- round 3: small screens and touch ---------- */
+@media (max-width: 900px) {
+  .bar-col { display: none; }
+  .map-key { bottom: auto; top: 10px; left: auto; right: 10px; flex-wrap: wrap; max-width: calc(100% - 70px); }
+  .rail-foot { display: flex; margin: 0 0 0 auto; padding: 0; }
+  .rail-foot > :not(.built-link) { display: none; }
+  .rail-foot .built-link { min-height: 44px; }
+}
+@media (pointer: coarse) {
+  .btn, .input, .select { min-height: 44px; }
+  .tabs button { height: 44px; }
+  .ask-examples button, .jump-list button, .calling button { min-height: 44px; align-items: center; }
+  .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+}
+@media (max-width: 900px) {
+  /* phones keep the signature board as one thin row of lights under the tallies */
+  .strip-board { display: grid; flex-basis: 100%; order: 3; }
+  .strip-board .strip-cells { height: 14px; gap: 1px; pointer-events: none; }
+  .cell.group-start { margin-left: 3px; }
+  .strip-readout { display: none; }
+  .nav { z-index: 1100; }
+}
+.leaflet-container { isolation: isolate; }
+.badge.rule { border-color: var(--line-strong); color: var(--ink); background: var(--panel); gap: 4px; justify-self: start; }
+.badge.rule svg { color: var(--ink-2); }
+.trip-alert .badge { justify-self: start; }
+.bulk-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel-2); font-size: var(--t-sm); }
+.bulk-bar .input { width: 240px; }
+.vt input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--rail); cursor: pointer; margin: 0; }
+/* figures inside sentences use the text face with tabular digits, so "34,504 km" has no mono gaps */
+.ledger .num { font-family: inherit; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.ask-examples ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }

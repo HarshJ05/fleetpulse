@@ -1,7 +1,14 @@
 // One error style for every page: what failed, what still works, and a way to retry
 import { RotateCw } from 'lucide-react';
 
-export default function ErrorBox({ what, error, onRetry, note }) {
+export default function ErrorBox({ what, error, onRetry, note, notFound }) {
+  if (error?.status === 404) {
+    return (
+      <div className="error-box" role="alert">
+        <div><b>{notFound?.text || `No ${what} with that id.`}</b>{notFound?.link && <> {notFound.link}</>}</div>
+      </div>
+    );
+  }
   const offline = /fetch|network/i.test(error?.message || '');
   return (
     <div className="error-box" role="alert">

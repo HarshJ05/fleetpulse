@@ -4,11 +4,12 @@ import { Search } from 'lucide-react';
 import { useTrips } from '../api.js';
 import VirtualTable from '../components/VirtualTable.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
-import { fmt, fmtDateTime, RULE_LABEL, RULE_TONE } from '../format.js';
+import { fmt, fmtDateTime, RULE_LABEL } from '../format.js';
+import RuleBadge from '../components/RuleBadge.jsx';
 
 export function FlagBadges({ flags }) {
   if (!flags?.length) return null;
-  return <span className="flags">{flags.map((f) => <span key={f} className={`badge ${RULE_TONE[f]}`}>{RULE_LABEL[f]}</span>)}</span>;
+  return <span className="flags">{flags.map((f) => <RuleBadge key={f} rule={f} />)}</span>;
 }
 
 const COLUMNS = [

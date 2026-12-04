@@ -15,6 +15,13 @@ const ackSchema = z.object({
   note: z.string().trim().max(280).optional(),
 });
 
+const keySchema = ackSchema.omit({ note: true });
+// Bulk acknowledge: one request and one statement, so 50 alerts don't hit the write rate limit 50 times
+const bulkSchema = z.object({
+  items: z.array(keySchema).min(1).max(200),
+  note: z.string().trim().max(280).optional(),
+});
+
 const ruleSchema = z.object({
   threshold: z.number().min(1).max(10_000).optional(),
   enabled: z.boolean().optional(),
@@ -84,6 +91,27 @@ export function alertRoutes({ ch, pg, writeLimiter }) {
       [body.veh_id, body.trip, body.rule_key, body.note || null],
     );
     res.status(201).json({ ok: true });
+  });
+
+  r.post('/alerts/ack/bulk', writeLimiter, async (req, res) => {
+    const { items, note } = bulkSchema.parse(req.body);
+    await pg.query(
+      `INSERT INTO alert_acks (veh_id, trip, rule_key, note)
+       SELECT v, t, k, $4 FROM unnest($1::int[], $2::bigint[], $3::text[]) AS u(v, t, k)
+       ON CONFLICT (veh_id, trip, rule_key) DO UPDATE SET note = EXCLUDED.note, acked_at = now()`,
+      [items.map((i) => i.veh_id), items.map((i) => i.trip), items.map((i) => i.rule_key), note || null],
+    );
+    res.status(201).json({ ok: true, count: items.length });
+  });
+
+  r.delete('/alerts/ack/bulk', writeLimiter, async (req, res) => {
+    const { items } = bulkSchema.omit({ note: true }).parse(req.body);
+    await pg.query(
+      `DELETE FROM alert_acks a USING unnest($1::int[], $2::bigint[], $3::text[]) AS u(v, t, k)
+       WHERE a.veh_id = u.v AND a.trip = u.t AND a.rule_key = u.k`,
+      [items.map((i) => i.veh_id), items.map((i) => i.trip), items.map((i) => i.rule_key)],
+    );
+    res.json({ ok: true, count: items.length });
   });
 
   r.delete('/alerts/ack', writeLimiter, async (req, res) => {

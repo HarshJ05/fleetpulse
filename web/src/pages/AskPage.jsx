@@ -92,7 +92,7 @@ export default function AskPage() {
       <div className="page-head">
         <div>
           <h1>Ask your fleet</h1>
-          <p>Ask in plain English. The question becomes SQL, a safety check allows only read-only queries on the fleet tables, and the answer comes back as a chart and a table.</p>
+          <p className="num small">{examples.data ? `${demo ? `Demo mode · ${examples.data.examples.length} prepared questions` : 'Plain English → SQL'} · read-only · 4 tables · max 200 rows` : ' '}</p>
         </div>
       </div>
       <div className="ask-layout">
@@ -105,20 +105,19 @@ export default function AskPage() {
               {ask.isPending ? 'Running…' : <>Run <CornerDownLeft size={14} aria-hidden="true" /></>}
             </button>
           </form>
+          <section className="panel ask-examples" aria-label="Example questions">
+            <div className="panel-head"><h2>Questions to try</h2>{demo && <span className="small muted">Demo mode answers only these</span>}</div>
+            <ol>
+              {(examples.data?.examples || []).map((q) => (
+                <li key={q}><button type="button" onClick={() => { setQuestion(q); submit(q); }} disabled={ask.isPending}>{q}</button></li>
+              ))}
+            </ol>
+          </section>
           <div aria-live="polite" className="sr-only">{ask.isPending ? 'Running your question…' : answers[0] ? `Answer ready: ${answers[0].rows?.length ?? 0} rows` : ''}</div>
           {ask.isPending && <div className="panel"><div className="panel-body"><div className="skeleton" style={{ height: 200 }} /></div></div>}
           {answers.map((r) => <Answer key={r.id} r={r} onRun={(q) => { setQuestion(q); submit(q); }} />)}
-          {answers.length === 0 && !ask.isPending && <div className="empty">Pick a question from the list, or type your own, to see the whole path: question → SQL → safety check → result.</div>}
+          {answers.length === 0 && !ask.isPending && <div className="empty">Pick a question above, or type your own, to see the whole path: question → SQL → safety check → result.</div>}
         </div>
-        <aside className="panel ask-examples" aria-label="Example questions">
-          <div className="panel-head"><h2>Questions to try</h2></div>
-          <ol>
-            {(examples.data?.examples || []).map((q) => (
-              <li key={q}><button type="button" onClick={() => submit(q)} disabled={ask.isPending}>{q}</button></li>
-            ))}
-          </ol>
-          {demo && <p className="panel-body small muted">Demo mode: no AI key is set, so only these questions can be answered.</p>}
-        </aside>
       </div>
     </div>
   );

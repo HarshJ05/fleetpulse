@@ -46,7 +46,7 @@ Rail nav (the active item is inverted), andon strip, panels with a head and body
 The selection colour is #CFE0F1, the focus ring is a 2 px #2F7BD1 outline with a 2 px offset, scrollbars are thin #BFC9D2, link underlines are offset 3 px, and the theme colour is the rail blue.
 
 ## Screens added after the first critique
-- **Needs attention now** (Live side panel): one row per vehicle whose current replayed trip broke a rule, with a diamond chip.
+- **Broke a rule on this trip** (Live side panel): one row per vehicle whose current replayed trip broke a rule, with what it did and what it is doing now; the chip shows its current state.
 - **How it's built** (`/how-its-built`): all engineering detail and the benchmark live here, never on the operator screens.
 - **Ask** is a query console: a `?` prompt bar with a Run button and a numbered list of questions to try. No chat bubbles or pill chips.
 - **Overview** opens with one written sentence of fleet totals in Fira Code figures instead of a row of KPI tiles.
@@ -61,3 +61,12 @@ The selection colour is #CFE0F1, the focus ring is a 2 px #2F7BD1 outline with a
 - Trip map: start is a hollow steel-blue dot, end is solid steel blue, "now" is ink with a white ring. Signal colours stay off the route.
 - Mobile tab bar shows the open-alert count as a small pill on Alerts.
 - Icons use one stroke weight, 1.6.
+
+## Changes after the third critique
+- Strip tallies are the same four groups as the lights (broke a rule, idling, driving, parked) and always add up to 60. Phones keep a thin row of the 60 lights.
+- Rules are categories, not vehicle states: plain outlined badges with a glyph each (gauge = speeding, hourglass = idling, double chevron = harsh braking). Signal red is only for vehicles.
+- Alerts: row checkboxes with one shared note for bulk acknowledge, A acknowledges a focused row, every acknowledge has Undo.
+- Figures inside sentences use Fira Sans with tabular digits, and units are joined to their numbers with a non-breaking space.
+- Ask: a facts line instead of an intro paragraph; the numbered questions sit under the prompt bar.
+- A missing trip or vehicle says so in words with a link onward; 4xx errors are never retried.
+- Touch screens get 44 px controls; the map sits in its own stacking layer so it can't cover the tab bar.

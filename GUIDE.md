@@ -63,6 +63,7 @@ The tables use **`AggregatingMergeTree`** with `SimpleAggregateFunction(sum/max/
 | `GET /api/trips`, `/trips/:veh/:trip` | All trip summaries; the points of one trip, downsampled to ≤ 1,500 but always keeping harsh brakes |
 | `GET /api/alerts` | Trips that break an enabled rule, minus acknowledged ones |
 | `POST/DELETE /api/alerts/ack` | Acknowledge or reopen an alert (Postgres) |
+| `POST/DELETE /api/alerts/ack/bulk` | Acknowledge (or undo) up to 200 alerts in one request and one SQL statement (`unnest` of three arrays) |
 | `GET/PUT /api/rules/:key` | Read the default thresholds (Postgres). The live site keeps the defaults fixed: a visitor's edits stay in their own browser and travel as query parameters, e.g. `?speeding=110&harsh_braking=off` |
 | `POST /api/ask` | AI chat (text-to-SQL) |
 | `GET /api/benchmark` | Times the raw vs materialized query |
@@ -112,7 +113,7 @@ Rules live in Postgres (`speeding 120 km/h`, `idling 600 s`, `harsh_braking 3`).
 
 ## 7. Testing and CI
 
-- **30 tests** with **Vitest** + **Supertest**. They cover the SQL guard (allowed and blocked queries), every main API route (using fake databases), the replay clock, downsampling and the Gemini fallback logic.
+- **31 tests** with **Vitest** + **Supertest**. They cover the SQL guard (allowed and blocked queries), every main API route (using fake databases), the replay clock, downsampling and the Gemini fallback logic.
 - **GitHub Actions** runs lint → tests → build on every push.
 
 ---

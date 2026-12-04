@@ -45,8 +45,9 @@ export default function AndonStrip() {
 
   // Grouped by state, like a real andon board: the calls for help come first
   const ordered = useMemo(() => [...vehicles].sort((a, b) => GROUP(a) - GROUP(b) || a.veh_id - b.veh_id), [vehicles]);
+  // Same groups as the lights, so the four numbers always add up to the fleet size
   const tally = { driving: 0, idling: 0, parked: 0, alert: 0 };
-  for (const v of vehicles) { tally[v.status] += 1; if (v.alert) tally.alert += 1; }
+  for (const v of vehicles) tally[v.alert ? 'alert' : v.status] += 1;
 
   const activeId = ordered.some((v) => v.veh_id === focusId) ? focusId : ordered[0]?.veh_id;
   const readout = ordered.find((v) => v.veh_id === (hoverId ?? focusId));
@@ -68,10 +69,10 @@ export default function AndonStrip() {
   return (
     <header className="strip" aria-label="Live fleet status">
       <div className="strip-tally">
-        <div className="tally"><b>{tally.driving}</b><span><i className="dot run" />Driving</span></div>
+        <div className="tally"><b>{tally.alert}</b><span><i className="dot stop" />Broke a rule</span></div>
         <div className="tally"><b>{tally.idling}</b><span><i className="dot call" />Idling</span></div>
+        <div className="tally"><b>{tally.driving}</b><span><i className="dot run" />Driving</span></div>
         <div className="tally"><b>{tally.parked}</b><span><i className="dot standby" />Parked</span></div>
-        <div className="tally sep"><b>{tally.alert}<span className="of"> of {vehicles.length}</span></b><span><i className="dot stop" />On an alert trip</span></div>
       </div>
       <div className="strip-board">
         <div className="strip-cells" role="toolbar" aria-label="Vehicles, one light each. Use arrow keys to move." onKeyDown={onKeyDown}

@@ -35,6 +35,10 @@ export function fakePostgres(state = {}) {
         if (params[2] != null) r.enabled = params[2];
         return { rows: [r] };
       }
+      if (/INSERT INTO alert_acks/.test(sql) && Array.isArray(params[0])) {
+        params[0].forEach((v, i) => acks.push({ veh_id: v, trip: params[1][i], rule_key: params[2][i], note: params[3] }));
+        return { rows: [] };
+      }
       if (/INSERT INTO alert_acks/.test(sql)) { acks.push({ veh_id: params[0], trip: params[1], rule_key: params[2], note: params[3] }); return { rows: [] }; }
       return { rows: [{ '?column?': 1 }] };
     },

@@ -6,7 +6,8 @@ import { api, useAlerts, useRules } from '../api.js';
 import VirtualTable from '../components/VirtualTable.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
 import { resetRuleOverrides, setRuleOverride, useRuleOverrides } from '../rules.js';
-import { alertValue, fmt, fmtDateTime, RULE_TONE, ruleText } from '../format.js';
+import { alertValue, fmt, fmtDateTime, ruleText } from '../format.js';
+import RuleBadge from '../components/RuleBadge.jsx';
 
 // Idling is stored in seconds but people think in minutes, so the form shows minutes
 const RULE_UI = {
@@ -23,7 +24,7 @@ function RuleRow({ rule }) {
   const changed = !problem && ui.toApi(n) !== rule.threshold;
   return (
     <tr>
-      <td><span className={`badge ${RULE_TONE[rule.key]}`}>{rule.label}</span></td>
+      <td><RuleBadge rule={rule.key} label={rule.label} /></td>
       <td>
         <form className="rule-form" onSubmit={(e) => { e.preventDefault(); if (!problem) setRuleOverride(rule.key, ui.toApi(n)); }}>
           <label className="small muted" htmlFor={`rule-${rule.key}`}>{ui.prefix}</label>
@@ -156,13 +157,42 @@ export default function AlertsPage() {
   const rows = useMemo(() => (data?.alerts || []).filter((a) => (rule === 'all' || a.rule_key === rule)
     && (!q || a.name.toLowerCase().includes(q) || String(a.trip).includes(q))), [data, rule, q]);
 
+  // Bulk triage: tick rows (or press "a" on a focused row) and acknowledge them in one request
+  const qc = useQueryClient();
+  const [picked, setPicked] = useState(() => new Set());
+  const [bulkNote, setBulkNote] = useState('');
+  const openRows = rows.filter((r) => !r.acknowledged);
+  const selected = openRows.filter((r) => picked.has(r.id));
+  const keyOf = (r) => ({ veh_id: r.veh_id, trip: r.trip, rule_key: r.rule_key });
+  const bulk = useMutation({
+    mutationFn: ({ items, note }) => api('/alerts/ack/bulk', { method: 'POST', body: JSON.stringify({ items: items.map(keyOf), note: note || undefined }) }),
+    onSuccess: (_d, { items }) => {
+      setPicked(new Set());
+      setBulkNote('');
+      notify(items.length === 1 ? `${items[0].name} · ${items[0].rule_label} acknowledged` : `${items.length} alerts acknowledged`,
+        () => api('/alerts/ack/bulk', { method: 'DELETE', body: JSON.stringify({ items: items.map(keyOf) }) }).then(() => qc.invalidateQueries({ queryKey: ['alerts'] })));
+      qc.invalidateQueries({ queryKey: ['alerts'] });
+    },
+  });
+  const togglePick = (id) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const allPicked = openRows.length > 0 && selected.length === openRows.length;
+
   const columns = [
+    ...(status !== 'acknowledged' && openRows.length ? [{
+      key: 'pick', width: '36px', sortable: false, hideInCard: true,
+      label: <input type="checkbox" aria-label="Select all open alerts shown" checked={allPicked}
+        ref={(el) => { if (el) el.indeterminate = selected.length > 0 && !allPicked; }}
+        onChange={() => setPicked(allPicked ? new Set() : new Set(openRows.slice(0, 200).map((r) => r.id)))} />,
+      render: (r) => (r.acknowledged ? null : (
+        <input type="checkbox" aria-label={`Select ${r.rule_label} alert for ${r.name}`} checked={picked.has(r.id)} onChange={() => togglePick(r.id)} />
+      )),
+    }] : []),
     { key: 'started_at', label: 'Trip started', width: '130px', render: (r) => fmtDateTime(r.started_at), num: true },
-    { key: 'rule_key', label: 'Rule', width: '130px', render: (r) => <span className={`badge ${RULE_TONE[r.rule_key]}`}>{r.rule_label}</span>, hideInCard: true },
-    { key: 'name', label: 'Vehicle', width: '100px', sortValue: (r) => r.veh_id, hideInCard: true },
+    { key: 'rule_key', label: 'Rule', width: '130px', render: (r) => <RuleBadge rule={r.rule_key} label={r.rule_label} />, hideInCard: true },
+    { key: 'name', label: 'Vehicle', width: '110px', sortValue: (r) => r.veh_id, hideInCard: true },
     { key: 'value', label: 'Measured', width: '150px', align: 'right', render: alertValue },
-    { key: 'km', label: 'Trip', width: '90px', align: 'right', render: (r) => `${fmt(r.km, 1)} km` },
-    { key: 'acknowledged', label: 'Status', width: 'minmax(220px, 360px)', sortValue: (r) => Number(r.acknowledged), render: (r) => <AckControl alert={r} onDone={notify} />, wideInCard: true },
+    { key: 'km', label: 'Distance', width: '90px', align: 'right', render: (r) => `${fmt(r.km, 1)} km` },
+    { key: 'acknowledged', label: 'Action', width: 'minmax(220px, 1fr)', sortValue: (r) => Number(r.acknowledged), render: (r) => <AckControl alert={r} onDone={notify} />, wideInCard: true },
   ];
 
   return (
@@ -199,6 +229,16 @@ export default function AlertsPage() {
             <SlidersHorizontal size={14} aria-hidden="true" /> Rules
           </button>
         </div>
+        {selected.length > 0 && (
+          <form className="bulk-bar" onSubmit={(e) => { e.preventDefault(); bulk.mutate({ items: selected, note: bulkNote }); }}>
+            <b className="num">{selected.length}</b> selected
+            <label className="sr-only" htmlFor="bulk-note">Note for all selected</label>
+            <input id="bulk-note" name="bulk-note" className="input" autoComplete="off" placeholder="One note for all (optional)…" maxLength={280} value={bulkNote} onChange={(e) => setBulkNote(e.target.value)} />
+            <button type="submit" className="btn primary" disabled={bulk.isPending}>{bulk.isPending ? 'Saving…' : `Acknowledge ${selected.length}`}</button>
+            <button type="button" className="btn ghost" onClick={() => setPicked(new Set())}>Clear</button>
+            {bulk.isError && <span className="small ack-error" role="alert">Couldn't save. Try again.</span>}
+          </form>
+        )}
         {isError && <div className="panel-body"><ErrorBox what="alerts" error={error} onRetry={refetch} /></div>}
         {isLoading ? <div className="panel-body"><div className="skeleton" style={{ height: 420 }} /></div> : !isError && (
           rows.length === 0 ? (
@@ -209,8 +249,13 @@ export default function AlertsPage() {
             </div>
           ) : (
             <VirtualTable columns={columns} rows={rows} rowLabel="Alerts" initialSort={{ key: 'started_at', dir: 'desc' }} height="calc(100vh - 330px)"
+              onRowKey={(e, r) => {
+                if (e.key !== 'a' || r.acknowledged || bulk.isPending) return false;
+                bulk.mutate({ items: [r], note: '' });
+                return true;
+              }}
               onRowClick={(r) => navigate(`/trips/${r.veh_id}/${r.trip}?alert=${r.rule_key}`, { state: { from: `/alerts?${params.toString()}`, label: 'Alerts' } })}
-              cardTitle={(r) => <><span className={`badge ${RULE_TONE[r.rule_key]}`}>{r.rule_label}</span> {r.name}</>} />
+              cardTitle={(r) => <><RuleBadge rule={r.rule_key} label={r.rule_label} /> {r.name}</>} />
           )
         )}
       </section>

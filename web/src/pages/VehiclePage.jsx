@@ -40,7 +40,7 @@ export default function VehiclePage() {
     return out;
   }, [data]);
 
-  if (isError) return <div className="page"><ErrorBox what="this vehicle" error={error} onRetry={refetch} /></div>;
+  if (isError) return <div className="page"><ErrorBox what="this vehicle" error={error} onRetry={refetch} notFound={{ text: `There is no unit ${id} in this fleet.`, link: <Link to="/vehicles">See all vehicles</Link> }} /></div>;
   if (isLoading) return <div className="page"><div className="skeleton" style={{ height: 30, width: 260 }} /><div className="skeleton" style={{ height: 400 }} /></div>;
 
   const v = data.vehicle;
@@ -60,8 +60,8 @@ export default function VehiclePage() {
       </div>
       <section className="panel ledger trip-ledger" aria-label="Vehicle totals">
         <p>
-          <span className="num">{fmt(data.trips.length)}</span> trips, <span className="num">{fmt(totals.km)} km</span>,{' '}
-          <span className="num">{fmt(totals.idle / 3600, 1)} h</span> idling and <span className="num">{fmt(totals.brakes)}</span> harsh brakes.{' '}
+          <span className="num">{fmt(data.trips.length)}</span> trips, <span className="num">{fmt(totals.km)}&nbsp;km</span>,{' '}
+          <span className="num">{fmt(totals.idle / 3600, 1)}&nbsp;h</span> idling and <span className="num">{fmt(totals.brakes)}</span> harsh brakes.{' '}
           {totals.flagged > 0
             ? <button type="button" className="linklike" onClick={() => setOnlyFlagged((x) => !x)} aria-pressed={onlyFlagged}><span className="num">{fmt(totals.flagged)}</span> {totals.flagged === 1 ? 'trip' : 'trips'} broke a rule{onlyFlagged ? ' (showing only these)' : ''}</button>
             : 'No trip broke a rule.'}

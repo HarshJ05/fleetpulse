@@ -104,11 +104,11 @@ export function TripMap({ points, cursor }) {
           <Tooltip>Harsh brake: {p.accel} km/h per second</Tooltip>
         </CircleMarker>
       ))}
+      {line.length > 0 && <CircleMarker center={line[0]} radius={6} pathOptions={{ color: '#24557f', weight: 3, fillColor: '#fff', fillOpacity: 1 }}><Tooltip>Start</Tooltip></CircleMarker>}
+      {line.length > 0 && <CircleMarker center={line[line.length - 1]} radius={6} pathOptions={{ color: '#fff', weight: 2, fillColor: '#24557f', fillOpacity: 1 }}><Tooltip>End</Tooltip></CircleMarker>}
       {current && (
         <CircleMarker center={[current.lat, current.lon]} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: '#14202b', fillOpacity: 1 }}><Tooltip>Now</Tooltip></CircleMarker>
       )}
-      {line.length > 0 && <CircleMarker center={line[0]} radius={6} pathOptions={{ color: '#24557f', weight: 3, fillColor: '#fff', fillOpacity: 1 }}><Tooltip>Start</Tooltip></CircleMarker>}
-      {line.length > 0 && <CircleMarker center={line[line.length - 1]} radius={6} pathOptions={{ color: '#fff', weight: 2, fillColor: '#24557f', fillOpacity: 1 }}><Tooltip>End</Tooltip></CircleMarker>}
     </MapContainer>
   );
 }

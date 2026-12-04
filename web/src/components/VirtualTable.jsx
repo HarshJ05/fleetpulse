@@ -21,7 +21,7 @@ function useNarrow() {
 // not to the row: pressing Enter on "Acknowledge" must never open the trip.
 const fromControl = (e) => e.target !== e.currentTarget && e.target.closest('button, a, input, select, textarea, label, form');
 
-export default function VirtualTable({ columns, rows, onRowClick, height = 560, initialSort, rowLabel, cardTitle }) {
+export default function VirtualTable({ columns, rows, onRowClick, onRowKey, height = 560, initialSort, rowLabel, cardTitle }) {
   // Sort lives in the URL (?sort=km:desc), so it survives opening a row and pressing Back
   const [params, setParams] = useSearchParams();
   const fallback = initialSort || { key: columns[0].key, dir: 'desc' };
@@ -60,6 +60,7 @@ export default function VirtualTable({ columns, rows, onRowClick, height = 560, 
     onClick: (e) => { if (!fromControl(e)) onRowClick(row); },
     onKeyDown: (e) => {
       if (e.target !== e.currentTarget) return;
+      if (onRowKey?.(e, row)) { e.preventDefault(); return; }
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowClick(row); }
     },
   } : {});

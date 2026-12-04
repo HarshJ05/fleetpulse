@@ -21,8 +21,8 @@ export default function OverviewPage() {
         <section className="panel ledger" aria-label="Fleet totals">
           <p className="ledger-lede">
             <Link to="/vehicles"><span className="num">{fmt(t.vehicles)}</span> vehicles</Link> made <Link to="/trips"><span className="num">{fmt(t.trips)}</span> trips</Link> and drove{' '}
-            <span className="num">{fmt(t.km)} km</span>, burning about <span className="num">{fmt(t.fuel_l)} L</span> of fuel.
-            Engines <Link to="/trips?sort=idle_s:desc">idled for <span className="num">{fmt(t.idle_hours)} h</span></Link> and drivers <Link to="/trips?sort=harsh_brakes:desc">braked hard <span className="num">{fmt(t.harsh_brakes)}</span> times</Link>.
+            <span className="num">{fmt(t.km)}&nbsp;km</span>, burning about <span className="num">{fmt(t.fuel_l)}&nbsp;L</span> of fuel.
+            Engines <Link to="/trips?sort=idle_s:desc">idled for <span className="num">{fmt(t.idle_hours)}&nbsp;h</span></Link> and drivers <Link to="/trips?sort=harsh_brakes:desc">braked hard <span className="num">{fmt(t.harsh_brakes)}</span> times</Link>.
           </p>
           <p className="small muted">
             From <span className="num">{fmt(t.readings)}</span> sensor readings, about one per second while driving. Fuel is logged or estimated from air flow.
@@ -46,7 +46,7 @@ export default function OverviewPage() {
         <div className="panel-head"><h2>Fuel efficiency by powertrain</h2><span className="small muted">litres per 100 km, lower is better</span></div>
         {data && (
           <table className="table">
-            <thead><tr><th>Powertrain</th><th className="r">Vehicles</th><th className="r">Distance</th><th className="r">L / 100 km</th><th style={{ width: '40%' }} aria-hidden="true" /></tr></thead>
+            <thead><tr><th>Powertrain</th><th className="r">Vehicles</th><th className="r">Distance</th><th className="r">L / 100 km</th><th className="bar-col" style={{ width: '40%' }} aria-hidden="true" /></tr></thead>
             <tbody>
               {data.powertrain.map((p) => {
                 const max = Math.max(...data.powertrain.map((x) => x.litres_per_100km || 0));
@@ -56,7 +56,7 @@ export default function OverviewPage() {
                     <td className="r num">{fmt(p.vehicles)}</td>
                     <td className="r num">{fmt(p.km)} km</td>
                     <td className="r num">{p.powertrain === 'EV' ? <span className="muted">electric</span> : fmt(p.litres_per_100km, 2)}</td>
-                    <td aria-hidden="true"><div style={{ height: 8, width: `${((p.litres_per_100km || 0) / max) * 100}%`, background: 'var(--series-1)', borderRadius: 2 }} /></td>
+                    <td className="bar-col" aria-hidden="true"><div style={{ height: 8, width: `${((p.litres_per_100km || 0) / max) * 100}%`, background: 'var(--series-1)', borderRadius: 2 }} /></td>
                   </tr>
                 );
               })}
