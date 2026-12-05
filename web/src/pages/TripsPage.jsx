@@ -6,6 +6,7 @@ import VirtualTable from '../components/VirtualTable.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
 import { fmt, fmtDateTime, RULE_LABEL } from '../format.js';
 import RuleBadge from '../components/RuleBadge.jsx';
+import { useTitle } from '../title.js';
 
 export function FlagBadges({ flags }) {
   if (!flags?.length) return null;
@@ -25,6 +26,7 @@ const COLUMNS = [
 ];
 
 export default function TripsPage() {
+  useTitle('Trips');
   const { data, isLoading, isError, error, refetch } = useTrips();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -45,7 +47,7 @@ export default function TripsPage() {
       <div className="page-head">
         <div>
           <h1>Trips</h1>
-          <p className="num small">{data ? `${fmt(data.trips.length)} trips · ${fmt(data.trips.filter((t) => t.flags.length).length)} broke a rule` : ' '}</p>
+          <p className="facts">{data ? <>{fmt(data.trips.length)} trips, of which <button type="button" className="linklike" aria-pressed={flag === 'flagged'} onClick={() => setFlag(flag === 'flagged' ? 'all' : 'flagged')}>{fmt(data.trips.filter((t) => t.flags.length).length)} broke a rule</button>.</> : ' '}</p>
         </div>
       </div>
       <section className="panel">

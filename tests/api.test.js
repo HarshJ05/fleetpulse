@@ -6,13 +6,15 @@ import { fakeClickHouse, fakePostgres } from './helpers.js';
 import { LOOP_MS, loopPosition, vehicleStatus } from '../server/replay.js';
 import { downsample } from '../server/routes/trips.js';
 import { matchExample } from '../server/ai/ask.js';
+import { ruleState } from '../server/routes/live.js';
 
 const trip = (over = {}) => ({ veh_id: 8, trip: 706, started_at: '2017-11-01T14:04:46.663Z', km: 5, minutes: 9, idle_s: 30, fuel_l: 0.5, max_speed: 80, harsh_brakes: 0, ...over });
 
 function setup({ trips = [trip()], env = {}, acks } = {}) {
   clearVehicleCache();
   const ch = fakeClickHouse([
-    [/FROM live_replay/, () => [{ veh_id: 8, loop_ms: 1000, trip: 706, lat: 42.27, lon: -83.7, speed_kmh: 50.4, rpm: 1500, fuel_lph: 4.26, soc: null }]],
+    [/so_far/, () => []],
+    [/FROM live_replay/, () => [{ veh_id: 8, loop_ms: 1000, start_loop: 0, trip: 706, lat: 42.27, lon: -83.7, speed_kmh: 50.4, rpm: 1500, fuel_lph: 4.26, soc: null }]],
     [/HAVING max_speed/, () => trips],
     [/FROM trip_summary/, () => trips],
     [/FROM readings WHERE veh_id/, () => [{ ts: 'a', lat: 1, lon: 2, speed_kmh: 10, harsh_brake: 0 }]],
@@ -43,6 +45,37 @@ describe('GET /api/live', () => {
     expect(res.status).toBe(200);
     expect(res.body.vehicles[0]).toMatchObject({ veh_id: 8, name: 'Unit 008', status: 'driving', speed_kmh: 50, fuel_lph: 4.3 });
     expect(res.headers['cache-control']).toBe('no-store');
+  });
+});
+
+describe('live rule state', () => {
+  const rules = [
+    { key: 'speeding', label: 'Speeding', threshold: 120, enabled: true },
+    { key: 'idling', label: 'Long idling', threshold: 600, enabled: true },
+    { key: 'harsh_braking', label: 'Harsh braking', threshold: 3, enabled: true },
+  ];
+  it('says "now" only while the rule is being broken', () => {
+    const fast = ruleState({ status: 'driving', speed_kmh: 130 }, { max_speed: 131, idle_s: 0, harsh_brakes: 0, last_brake_s: null }, rules);
+    expect(fast).toEqual([{ rule_key: 'speeding', rule_label: 'Speeding', value: 131, now: true }]);
+    const slowedDown = ruleState({ status: 'driving', speed_kmh: 60 }, { max_speed: 131, idle_s: 0, harsh_brakes: 0, last_brake_s: null }, rules);
+    expect(slowedDown[0].now).toBe(false);
+    const braked = ruleState({ status: 'driving', speed_kmh: 30 }, { max_speed: 80, idle_s: 900, harsh_brakes: 3, last_brake_s: 4 }, rules);
+    expect(braked.map((r) => [r.rule_key, r.now])).toEqual([['idling', false], ['harsh_braking', true]]);
+  });
+  it('ignores rules a visitor switched off', () => {
+    const off = rules.map((r) => (r.key === 'speeding' ? { ...r, enabled: false } : r));
+    expect(ruleState({ status: 'driving', speed_kmh: 130 }, { max_speed: 131, idle_s: 0, harsh_brakes: 0, last_brake_s: null }, off)).toEqual([]);
+  });
+  it('shows a parked car standing still', async () => {
+    clearVehicleCache();
+    const ch = fakeClickHouse([
+      [/so_far/, () => [{ veh_id: 8, trip: 706, max_speed: 95, idle_s: 0, harsh_brakes: 0, last_brake_ms: -1, cut_ms: 5000 }]],
+      [/FROM live_replay/, () => [{ veh_id: 8, loop_ms: 1000, start_loop: 0, trip: 706, lat: 1, lon: 2, speed_kmh: 95, rpm: 2500, fuel_lph: 6, soc: null }]],
+    ]);
+    const app = createApp({ ch, pg: fakePostgres(), env: {}, now: () => 90_000, limits: false });
+    const v = (await request(app).get('/api/live')).body.vehicles[0];
+    expect(v).toMatchObject({ status: 'parked', speed_kmh: 0, rpm: 0 });
+    expect(v.rule_state).toBeNull();
   });
 });
 
@@ -133,11 +166,12 @@ describe('ask your fleet (demo mode)', () => {
     expect(call.clickhouse_settings.readonly).toBe('2');
     expect(call.query).toMatch(/LIMIT 200$/);
   });
-  it('explains demo mode for unknown questions', async () => {
+  it('points unknown questions to the closest listed one', async () => {
     const { app } = setup();
-    const res = await request(app).post('/api/ask').send({ question: 'tell me a joke please' });
-    expect(res.body.error).toMatch(/Demo mode/);
-    expect(res.body.suggestions.length).toBeGreaterThan(0);
+    const res = await request(app).post('/api/ask').send({ question: 'tell me a joke about vehicles' });
+    expect(res.body.unmatched).toBe(true);
+    expect(res.body.question).toMatch(/vehicles/);
+    expect(JSON.stringify(res.body)).not.toMatch(/GEMINI/);
   });
   it('matches examples by shared words', () => {
     expect(matchExample('hybrids fuel per 100 km')?.chart.y).toBe('litres_per_100km');

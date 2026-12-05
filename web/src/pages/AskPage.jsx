@@ -4,6 +4,8 @@ import { CornerDownLeft, ShieldCheck } from 'lucide-react';
 import { api } from '../api.js';
 import { BarSeries, LineSeries } from '../components/Charts.jsx';
 import { fmt } from '../format.js';
+import { useTitle } from '../title.js';
+import { Link } from 'react-router-dom';
 
 // SQL column names -> readable headers: "idle_hours" -> "Idle (h)", "litres_per_100km" -> "L / 100 km"
 const UNITS = [[/_km$/, ' (km)', 'km'], [/_hours$/, ' (h)', 'hours'], [/_minutes$/, ' (min)', 'minutes'], [/_kmh$/, ' (km/h)', 'kmh'], [/_l$/, ' (L)', 'l']];
@@ -28,8 +30,25 @@ function ResultChart({ r }) {
   return null;
 }
 
+// A result cell; vehicle names and ids link to that vehicle's page
+function Cell({ row, c }) {
+  const v = row[c];
+  const id = row.veh_id;
+  if ((c === 'name' && id != null) || c === 'veh_id') return <Link to={`/vehicles/${id ?? v}`}>{c === 'veh_id' ? `Unit ${v}` : String(v)}</Link>;
+  return typeof v === 'number' ? fmt(v, 2) : String(v);
+}
+
+// What a screen reader hears when an answer arrives, matching what is shown
+function announce(r) {
+  if (r.unmatched || (r.mode === 'demo' && r.question && r.question.toLowerCase() !== r.asked.toLowerCase())) {
+    return `Demo mode can't answer that. The closest listed question is: ${r.question}`;
+  }
+  if (r.error) return `No answer: ${r.error}`;
+  return `Answer ready: ${r.rows.length} ${r.rows.length === 1 ? 'row' : 'rows'}`;
+}
+
 function Answer({ r, onRun }) {
-  const mismatch = r.mode === 'demo' && r.question && r.question.toLowerCase() !== r.asked.toLowerCase();
+  const mismatch = r.unmatched || (r.mode === 'demo' && r.question && r.question.toLowerCase() !== r.asked.toLowerCase());
   return (
     <article className="panel answer">
       <div className="panel-head">
@@ -58,7 +77,7 @@ function Answer({ r, onRun }) {
               <thead><tr>{r.columns.map((c) => <th key={c} className={typeof r.rows[0]?.[c] === 'number' ? 'r' : undefined}>{humanize(c)}</th>)}</tr></thead>
               <tbody>
                 {r.rows.slice(0, 100).map((row, i) => (
-                  <tr key={i}>{r.columns.map((c) => <td key={c} className={typeof row[c] === 'number' ? 'r num' : undefined}>{typeof row[c] === 'number' ? fmt(row[c], 2) : String(row[c])}</td>)}</tr>
+                  <tr key={i}>{r.columns.map((c) => <td key={c} className={typeof row[c] === 'number' ? 'r num' : undefined}><Cell row={row} c={c} /></td>)}</tr>
                 ))}
               </tbody>
             </table>
@@ -76,6 +95,7 @@ function Answer({ r, onRun }) {
 }
 
 export default function AskPage() {
+  useTitle('Ask your fleet');
   const [question, setQuestion] = useState('');
   const [answers, setAnswers] = useState([]);
   const examples = useQuery({ queryKey: ['examples'], queryFn: () => api('/ask/examples'), staleTime: Infinity });
@@ -92,7 +112,7 @@ export default function AskPage() {
       <div className="page-head">
         <div>
           <h1>Ask your fleet</h1>
-          <p className="num small">{examples.data ? `${demo ? `Demo mode · ${examples.data.examples.length} prepared questions` : 'Plain English → SQL'} · read-only · 4 tables · max 200 rows` : ' '}</p>
+          <p className="facts">{examples.data ? `${demo ? `Demo mode answers ${examples.data.examples.length} prepared questions.` : 'Ask in plain English; it becomes SQL.'} Read-only, 4 tables, at most 200 rows.` : ' '}</p>
         </div>
       </div>
       <div className="ask-layout">
@@ -113,7 +133,7 @@ export default function AskPage() {
               ))}
             </ol>
           </section>
-          <div aria-live="polite" className="sr-only">{ask.isPending ? 'Running your question…' : answers[0] ? `Answer ready: ${answers[0].rows?.length ?? 0} rows` : ''}</div>
+          <div aria-live="polite" className="sr-only">{ask.isPending ? 'Running your question…' : answers[0] ? announce(answers[0]) : ''}</div>
           {ask.isPending && <div className="panel"><div className="panel-body"><div className="skeleton" style={{ height: 200 }} /></div></div>}
           {answers.map((r) => <Answer key={r.id} r={r} onRun={(q) => { setQuestion(q); submit(q); }} />)}
           {answers.length === 0 && !ask.isPending && <div className="empty">Pick a question above, or type your own, to see the whole path: question → SQL → safety check → result.</div>}

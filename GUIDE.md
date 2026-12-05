@@ -113,7 +113,9 @@ Rules live in Postgres (`speeding 120 km/h`, `idling 600 s`, `harsh_braking 3`).
 
 ## 7. Testing and CI
 
-- **31 tests** with **Vitest** + **Supertest**. They cover the SQL guard (allowed and blocked queries), every main API route (using fake databases), the replay clock, downsampling and the Gemini fallback logic.
+- **34 tests** with **Vitest** + **Supertest**. They cover the SQL guard (allowed and blocked queries), every main API route (using fake databases), the replay clock, the live "breaking a rule now / earlier" logic, downsampling and the Gemini fallback logic.
+
+**Live rule state.** `/api/live` works out, for each car's current trip, what it has done *so far* in the replay (top speed, idle time, harsh brakes up to this second) by matching the replay offset to the real timestamps in `readings`. A rule is **broken now** while the car is over the speed limit, idling past the idle limit, or within 15 s of the harsh brake that reached the limit; otherwise it was **broken earlier**. Parked cars always report 0 km/h.
 - **GitHub Actions** runs lint → tests → build on every push.
 
 ---

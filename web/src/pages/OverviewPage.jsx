@@ -3,8 +3,10 @@ import { useOverview } from '../api.js';
 import ErrorBox from '../components/ErrorBox.jsx';
 import { BarSeries, LineSeries } from '../components/Charts.jsx';
 import { fmt, fmtDate } from '../format.js';
+import { useTitle } from '../title.js';
 
 export default function OverviewPage() {
+  useTitle('Fleet overview');
   const { data, isLoading, isError, error, refetch } = useOverview();
   if (isError) return <div className="page"><ErrorBox what="the overview" error={error} onRetry={refetch} /></div>;
   const t = data?.totals;
@@ -31,7 +33,7 @@ export default function OverviewPage() {
         </section>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', gap: 16 }}>
         <section className="panel">
           <div className="panel-head"><h2>Distance driven per day</h2><span className="small muted">km</span></div>
           <div className="panel-body">{data ? <LineSeries data={data.daily} x="day" xFormat={fmtDate} series={[{ key: 'km', name: 'km', color: '#24557f' }]} /> : <div className="skeleton" style={{ height: 240 }} />}</div>

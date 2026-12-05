@@ -105,7 +105,7 @@ export default function VirtualTable({ columns, rows, onRowClick, onRowKey, heig
                   <dl>
                     {columns.filter((c) => !c.hideInCard).map((c) => (
                       <div key={c.key} className={c.wideInCard ? 'wide' : undefined}>
-                        <dt>{c.label}</dt>
+                        {!c.noCardLabel && <dt>{c.label}</dt>}
                         <dd className={c.align === 'right' || c.num ? 'num' : undefined}>{c.render ? c.render(row) : row[c.key]}</dd>
                       </div>
                     ))}

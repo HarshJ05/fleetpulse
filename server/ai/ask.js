@@ -107,6 +107,18 @@ export function matchExample(question) {
   return bestScore >= 0.3 ? best : null;
 }
 
+// The listed question closest to what was asked (always one), for "run that instead"
+export function closestExample(question) {
+  const q = words(question);
+  let best = EXAMPLES[0];
+  let bestScore = -1;
+  for (const ex of EXAMPLES) {
+    const overlap = [...q].filter((w) => w.length > 2 && words(ex.question).has(w)).length;
+    if (overlap > bestScore) { best = ex; bestScore = overlap; }
+  }
+  return best;
+}
+
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 const CALL_TIMEOUT_MS = 18_000;   // one Gemini call
 const TOTAL_BUDGET_MS = 40_000;   // all attempts together, so the request ends before the host's 60 s limit
@@ -170,11 +182,8 @@ export async function askFleet(ch, question, env = process.env) {
     plan = matchExample(question);
     mode = 'demo';
     if (!plan) {
-      return {
-        mode,
-        error: 'Demo mode understands the example questions only. Add a GEMINI_API_KEY to ask anything.',
-        suggestions: EXAMPLES.map((e) => e.question),
-      };
+      // Not one of the prepared questions: point to the closest one instead of guessing
+      return { mode, unmatched: true, question: closestExample(question).question, columns: [], rows: [] };
     }
   }
 

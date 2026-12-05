@@ -4,6 +4,7 @@ import { useVehicles } from '../api.js';
 import VirtualTable from '../components/VirtualTable.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
 import { fmt, fmtDate } from '../format.js';
+import { useTitle } from '../title.js';
 
 // "4-GAS/ELECTRIC 1.8L" -> "4-cyl hybrid · 1.8 L": the raw logger strings are hard to read
 export function prettyEngine(raw) {
@@ -12,6 +13,15 @@ export function prettyEngine(raw) {
   const cyl = raw.match(/^(\d+)-/)?.[1];
   const kind = /ELECTRIC/i.test(raw) ? 'hybrid' : /T\/C|TURBO/i.test(raw) ? 'turbo' : 'petrol';
   return [cyl && `${cyl}-cyl`, kind, size && `${size} L`].filter(Boolean).join(' · ');
+}
+
+// "6-SP AUTOMATIC" -> "6-speed automatic", "CVT" stays CVT
+export function prettyGearbox(raw) {
+  if (!raw) return null;
+  const speeds = raw.match(/(\d+)\s*-?\s*SP/i)?.[1];
+  const kind = raw.replace(/(\d+)\s*-?\s*SP(EED)?/i, '').trim().toLowerCase().replace(/\b(awd|4wd|ect|cvt)\b/g, (m) => m.toUpperCase());
+  if (/^cvt$/i.test(raw.trim())) return 'CVT';
+  return [speeds && `${speeds}-speed`, kind].filter(Boolean).join(' ');
 }
 
 const COLUMNS = [
@@ -27,6 +37,7 @@ const COLUMNS = [
 ];
 
 export default function VehiclesPage() {
+  useTitle('Vehicles');
   const { data, isLoading, isError, error, refetch } = useVehicles();
   const navigate = useNavigate();
   const [type, setType] = useState('all');
@@ -38,7 +49,7 @@ export default function VehiclesPage() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Vehicles</h1><p className="num small">{data ? `${fmt(data.vehicles.length)} vehicles · Nov 1 – Dec 26 2017` : ' '}</p></div>
+        <div><h1>Vehicles</h1><p className="facts">{data ? `${fmt(data.vehicles.length)} vehicles, driven 1 Nov – 26 Dec 2017.` : ' '}</p></div>
       </div>
       <section className="panel">
         <div className="toolbar">

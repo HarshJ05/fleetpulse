@@ -13,12 +13,17 @@ export async function api(path, options = {}) {
 }
 
 // Live positions refresh every 2 seconds (the server works out the replay position from the clock)
-export const useLive = () => useQuery({
-  queryKey: ['live'], queryFn: () => api('/live'), refetchInterval: 2000, staleTime: 0,
-  refetchIntervalInBackground: false,
-});
 // Hooks whose answer depends on the alert rules pass the visitor's own thresholds along
 const withRules = (path, q) => (q ? `${path}${path.includes('?') ? '&' : '?'}${q}` : path);
+export const useLive = () => {
+  // The server decides "breaking a rule now" vs "broke one earlier", using this visitor's thresholds
+  const q = overrideQuery(useRuleOverrides());
+  return useQuery({
+    queryKey: ['live', q], queryFn: () => api(withRules('/live', q)), refetchInterval: 2000, staleTime: 0,
+    refetchIntervalInBackground: false, placeholderData: (prev) => prev,
+  });
+};
+// Hooks whose answer depends on the alert rules pass the visitor's own thresholds along
 
 export const useAlerts = (status = 'open') => {
   const q = overrideQuery(useRuleOverrides());

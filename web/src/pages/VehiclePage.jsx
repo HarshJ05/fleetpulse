@@ -5,10 +5,11 @@ import { useVehicle } from '../api.js';
 import { useLiveFleet } from '../components/AndonStrip.jsx';
 import { BarSeries } from '../components/Charts.jsx';
 import VirtualTable from '../components/VirtualTable.jsx';
-import ErrorBox from '../components/ErrorBox.jsx';
+import ErrorBox, { isMissing, NotFoundPage } from '../components/ErrorBox.jsx';
 import { FlagBadges } from './TripsPage.jsx';
-import { prettyEngine } from './VehiclesPage.jsx';
+import { prettyEngine, prettyGearbox } from './VehiclesPage.jsx';
 import { fmt, fmtDate, fmtDateTime, STATUS_LABEL, STATUS_TONE } from '../format.js';
+import { useTitle } from '../title.js';
 
 const TRIP_COLUMNS = [
   { key: 'started_at', label: 'Started', width: '150px', render: (r) => fmtDateTime(r.started_at), num: true },
@@ -21,6 +22,7 @@ const TRIP_COLUMNS = [
 
 export default function VehiclePage() {
   const { id } = useParams();
+  useTitle(`Unit ${id}`);
   const navigate = useNavigate();
   const { data, isLoading, isError, error, refetch } = useVehicle(id);
   const { vehicles } = useLiveFleet();
@@ -40,6 +42,7 @@ export default function VehiclePage() {
     return out;
   }, [data]);
 
+  if (isError && isMissing(error)) return <NotFoundPage title="Vehicle not found" text={`There is no unit “${id}” in this fleet.`} link={<Link to="/vehicles">See all 349 vehicles</Link>} />;
   if (isError) return <div className="page"><ErrorBox what="this vehicle" error={error} onRetry={refetch} notFound={{ text: `There is no unit ${id} in this fleet.`, link: <Link to="/vehicles">See all vehicles</Link> }} /></div>;
   if (isLoading) return <div className="page"><div className="skeleton" style={{ height: 30, width: 260 }} /><div className="skeleton" style={{ height: 400 }} /></div>;
 
@@ -52,7 +55,7 @@ export default function VehiclePage() {
         <div>
           <Link to="/vehicles" className="small" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><ArrowLeft size={14} /> All vehicles</Link>
           <h1 style={{ marginTop: 4 }}>{v.name}</h1>
-          <p>{[v.powertrain, v.vehicle_class, v.engine && prettyEngine(v.engine), v.transmission, v.drive_wheels, v.weight_lb && `${fmt(v.weight_lb)} lb class`].filter(Boolean).join(' · ')}</p>
+          <p>{[v.powertrain, v.vehicle_class, v.engine && prettyEngine(v.engine), prettyGearbox(v.transmission), v.drive_wheels, v.weight_lb && `${fmt(v.weight_lb * 0.000453592, 1)} t weight class`].filter(Boolean).join(' · ')}</p>
         </div>
         {live ? (
           <Link to={`/?v=${v.veh_id}`} className="btn"><Radio size={15} /> On the live map · <span className={`badge ${STATUS_TONE[live.status]}`}>{STATUS_LABEL[live.status]}</span></Link>

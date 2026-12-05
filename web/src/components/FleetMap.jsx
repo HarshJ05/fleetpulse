@@ -59,7 +59,11 @@ function FitFleetOnce({ vehicles }) {
   const [done, setDone] = useState(false);
   useEffect(() => {
     if (done || vehicles.length === 0) return;
-    map.fitBounds(L.latLngBounds(vehicles.map((v) => [v.lat, v.lon])), { padding: [40, 40], maxZoom: 14 });
+    // Fit to where most of the fleet is (5th–95th percentile), so one far-away car doesn't zoom everything out
+    const pick = (xs, q) => xs[Math.min(xs.length - 1, Math.max(0, Math.round(q * (xs.length - 1))))];
+    const lats = vehicles.map((v) => v.lat).sort((a, b) => a - b);
+    const lons = vehicles.map((v) => v.lon).sort((a, b) => a - b);
+    map.fitBounds([[pick(lats, 0.05), pick(lons, 0.05)], [pick(lats, 0.95), pick(lons, 0.95)]], { padding: [24, 24], maxZoom: 14 });
     setDone(true);
   }, [map, vehicles, done]);
   return null;
@@ -77,7 +81,7 @@ export function LiveMap({ vehicles, selectedId, onSelect, flyTarget }) {
         <Marker
           key={v.veh_id}
           position={[v.lat, v.lon]}
-          icon={vehicleIcon(v.alert ? 'alert' : v.status, v.veh_id === selectedId)}
+          icon={vehicleIcon(v.rule_state ? `alert ${v.rule_state}` : v.status, v.veh_id === selectedId)}
           eventHandlers={{ click: () => onSelect(v.veh_id) }}
           keyboard={false}
           title={v.name}

@@ -5,9 +5,10 @@ import { Check, ChevronDown, Search, SlidersHorizontal, Undo2 } from 'lucide-rea
 import { api, useAlerts, useRules } from '../api.js';
 import VirtualTable from '../components/VirtualTable.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
-import { resetRuleOverrides, setRuleOverride, useRuleOverrides } from '../rules.js';
+import { overrideQuery, resetRuleOverrides, setRuleOverride, useRuleOverrides } from '../rules.js';
 import { alertValue, fmt, fmtDateTime, ruleText } from '../format.js';
 import RuleBadge from '../components/RuleBadge.jsx';
+import { useTitle } from '../title.js';
 
 // Idling is stored in seconds but people think in minutes, so the form shows minutes
 const RULE_UI = {
@@ -47,6 +48,10 @@ function RuleRow({ rule }) {
   );
 }
 
+// Same order everywhere on the site: speeding, idling, harsh braking
+const RULE_ORDER = ['speeding', 'idling', 'harsh_braking'];
+const FACT_LABEL = { speeding: 'speeding', idling: 'long idling', harsh_braking: 'harsh braking' };
+
 function RulesPanel({ open, onToggle }) {
   const rules = useRules();
   const overrides = useRuleOverrides();
@@ -64,7 +69,7 @@ function RulesPanel({ open, onToggle }) {
             Changes apply only in your browser, so you can try stricter or looser rules without changing the demo for anyone else.
           </p>
           <table className="table">
-            <tbody>{rules.data?.rules.map((r) => <RuleRow key={`${r.key}-${r.threshold}-${r.enabled}`} rule={r} />)}</tbody>
+            <tbody>{[...(rules.data?.rules || [])].sort((a, b) => RULE_ORDER.indexOf(a.key) - RULE_ORDER.indexOf(b.key)).map((r) => <RuleRow key={`${r.key}-${r.threshold}-${r.enabled}`} rule={r} />)}</tbody>
           </table>
           {custom && <div className="panel-body"><button type="button" className="btn" onClick={resetRuleOverrides}>Reset to defaults</button></div>}
         </div>
@@ -139,8 +144,13 @@ export function useToast() {
   return { toast, notify, close: () => setToast(null) };
 }
 
+// The bulk endpoint takes up to 200 alerts per request
+const BULK_MAX = 200;
+
 export default function AlertsPage() {
   const [params, setParams] = useSearchParams();
+  const openCount = useAlerts('open').data?.total;
+  useTitle(openCount == null ? 'Alerts' : `Alerts · ${openCount} open`);
   const status = params.get('status') || 'open';
   const rule = params.get('rule') || 'all';
   const update = (key, value, fallback) => {
@@ -151,9 +161,26 @@ export default function AlertsPage() {
   const [query, setQuery] = useState(params.get('q') || '');
   const q = useDeferredValue(query.trim().toLowerCase());
   const [rulesOpen, setRulesOpen] = useState(params.get('rules') === '1');
+
+  // After a rule change, say what it did once the new numbers arrive: "788 open alerts (+309)"
+  const openQ = useAlerts('open');
+  const ruleKey = overrideQuery(useRuleOverrides());
+  const [seenRules, setSeenRules] = useState(ruleKey);
+  const [ruleChange, setRuleChange] = useState(null);
+  const [lastTotal, setLastTotal] = useState(null);
+  const settled = openQ.data && !openQ.isPlaceholderData && !openQ.isFetching;
+  if (ruleKey !== seenRules) { setSeenRules(ruleKey); setRuleChange({ before: lastTotal }); }
+  else if (!ruleChange && settled && openQ.data.total !== lastTotal) setLastTotal(openQ.data.total);
   const { data, isLoading, isError, error, refetch } = useAlerts(status);
   const navigate = useNavigate();
   const { toast, notify, close } = useToast();
+  if (ruleChange && settled) {
+    const after = openQ.data.total;
+    setLastTotal(after);
+    const diff = ruleChange.before == null ? '' : ` (${after - ruleChange.before >= 0 ? '+' : '−'}${Math.abs(after - ruleChange.before)})`;
+    setRuleChange(null);
+    notify(`Rules applied · ${fmt(after)} open alerts${diff}`);
+  }
   const rows = useMemo(() => (data?.alerts || []).filter((a) => (rule === 'all' || a.rule_key === rule)
     && (!q || a.name.toLowerCase().includes(q) || String(a.trip).includes(q))), [data, rule, q]);
 
@@ -175,14 +202,14 @@ export default function AlertsPage() {
     },
   });
   const togglePick = (id) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const allPicked = openRows.length > 0 && selected.length === openRows.length;
+  const allPicked = openRows.length > 0 && selected.length === Math.min(openRows.length, BULK_MAX);
 
   const columns = [
     ...(status !== 'acknowledged' && openRows.length ? [{
       key: 'pick', width: '36px', sortable: false, hideInCard: true,
       label: <input type="checkbox" aria-label="Select all open alerts shown" checked={allPicked}
         ref={(el) => { if (el) el.indeterminate = selected.length > 0 && !allPicked; }}
-        onChange={() => setPicked(allPicked ? new Set() : new Set(openRows.slice(0, 200).map((r) => r.id)))} />,
+        onChange={() => setPicked(allPicked ? new Set() : new Set(openRows.slice(0, BULK_MAX).map((r) => r.id)))} />,
       render: (r) => (r.acknowledged ? null : (
         <input type="checkbox" aria-label={`Select ${r.rule_label} alert for ${r.name}`} checked={picked.has(r.id)} onChange={() => togglePick(r.id)} />
       )),
@@ -192,7 +219,7 @@ export default function AlertsPage() {
     { key: 'name', label: 'Vehicle', width: '110px', sortValue: (r) => r.veh_id, hideInCard: true },
     { key: 'value', label: 'Measured', width: '150px', align: 'right', render: alertValue },
     { key: 'km', label: 'Distance', width: '90px', align: 'right', render: (r) => `${fmt(r.km, 1)} km` },
-    { key: 'acknowledged', label: 'Action', width: 'minmax(220px, 1fr)', sortValue: (r) => Number(r.acknowledged), render: (r) => <AckControl alert={r} onDone={notify} />, wideInCard: true },
+    { key: 'acknowledged', label: 'Action', width: 'minmax(220px, 1fr)', noCardLabel: true, sortValue: (r) => Number(r.acknowledged), render: (r) => <AckControl alert={r} onDone={notify} />, wideInCard: true },
   ];
 
   return (
@@ -200,9 +227,22 @@ export default function AlertsPage() {
       <div className="page-head">
         <div>
           <h1>Alerts</h1>
-          <p className="num small">{data ? `${fmt(data.total)} ${status === 'all' ? '' : status} · ${fmt(data.counts.speeding)} speeding · ${fmt(data.counts.idling)} long idling · ${fmt(data.counts.harsh_braking)} harsh braking` : ' '}</p>
+          <p className="facts">{data ? (
+            <>
+              {fmt(data.total)} {status === 'all' ? '' : status} alerts:{' '}
+              {RULE_ORDER.map((k, i) => (
+                <span key={k}>
+                  <button type="button" className="linklike" aria-pressed={rule === k} onClick={() => update('rule', rule === k ? 'all' : k, 'all')}>
+                    {fmt(data.counts[k])} {FACT_LABEL[k]}
+                  </button>{i < RULE_ORDER.length - 1 ? ', ' : '.'}
+                </span>
+              ))}
+            </>
+          ) : ' '}</p>
         </div>
       </div>
+
+      <RulesPanel open={rulesOpen} onToggle={() => setRulesOpen((o) => !o)} />
 
       <section className="panel">
         <div className="toolbar">
@@ -225,13 +265,10 @@ export default function AlertsPage() {
               onChange={(e) => { setQuery(e.target.value); update('q', e.target.value.trim(), ''); }} />
           </div>
           <span className="grow" />
-          <button type="button" className="btn" onClick={() => { setRulesOpen(true); setTimeout(() => document.getElementById('rules')?.scrollIntoView({ behavior: 'smooth' }), 0); }}>
-            <SlidersHorizontal size={14} aria-hidden="true" /> Rules
-          </button>
         </div>
         {selected.length > 0 && (
           <form className="bulk-bar" onSubmit={(e) => { e.preventDefault(); bulk.mutate({ items: selected, note: bulkNote }); }}>
-            <b className="num">{selected.length}</b> selected
+            <span><b className="num">{selected.length}</b>{selected.length < openRows.length ? <> of <span className="num">{openRows.length}</span></> : ''} selected{selected.length === BULK_MAX && openRows.length > BULK_MAX ? ` (${BULK_MAX} at a time)` : ''}</span>
             <label className="sr-only" htmlFor="bulk-note">Note for all selected</label>
             <input id="bulk-note" name="bulk-note" className="input" autoComplete="off" placeholder="One note for all (optional)…" maxLength={280} value={bulkNote} onChange={(e) => setBulkNote(e.target.value)} />
             <button type="submit" className="btn primary" disabled={bulk.isPending}>{bulk.isPending ? 'Saving…' : `Acknowledge ${selected.length}`}</button>
@@ -258,9 +295,13 @@ export default function AlertsPage() {
               cardTitle={(r) => <><RuleBadge rule={r.rule_key} label={r.rule_label} /> {r.name}</>} />
           )
         )}
+        {rows.length > 0 && status !== 'acknowledged' && (
+          <p className="table-hint small muted">
+            <kbd>Tab</kbd> to a row, then <kbd>Enter</kbd> opens its trip and <kbd>A</kbd> acknowledges it. Tick rows to acknowledge several with one note.
+          </p>
+        )}
       </section>
 
-      <RulesPanel open={rulesOpen} onToggle={() => setRulesOpen((o) => !o)} />
       <Toast toast={toast} onClose={close} />
     </div>
   );

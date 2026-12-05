@@ -19,7 +19,7 @@ A fleet operations manager uses a desktop monitor in an office, in daylight, all
 | Andon: stop | `--stop` | #C62828 (soft #FBE4E4) |
 | Andon: standby | `--standby` | #8796A5 |
 
-Signal colours appear **only** where they mean state: strip cells, map markers, badges, the brake marks and the speeding line. State is never colour alone: in the strip, idling cells carry a corner notch and alert cells a diagonal hazard hatch; on the map, driving is a square, idling a circle, parked a small square and an alert a diamond. Chart series use ink and steel blue, never the signal colours.
+Signal colours appear **only** where they mean state: strip cells, map markers, badges, the brake marks and the speeding line. State is never colour alone: in the strip, idling cells carry a corner notch and alert cells a diagonal hazard hatch; on the map, driving is a square, idling a circle, parked a small square and an alert a diamond. A fourth signal, **violet `#7B4FB8`**, means "broke a rule earlier on this trip"; red (hatched) means "breaking a rule right now". Chart series use ink and steel blue, never the signal colours.
 
 ## Type
 - **Fira Sans** 400/500/600 for all UI text. One family, fixed rem scale: 12 / 13 / 14 / 16 / 20 / 24.
@@ -46,7 +46,7 @@ Rail nav (the active item is inverted), andon strip, panels with a head and body
 The selection colour is #CFE0F1, the focus ring is a 2 px #2F7BD1 outline with a 2 px offset, scrollbars are thin #BFC9D2, link underlines are offset 3 px, and the theme colour is the rail blue.
 
 ## Screens added after the first critique
-- **Broke a rule on this trip** (Live side panel): one row per vehicle whose current replayed trip broke a rule, with what it did and what it is doing now; the chip shows its current state.
+- **Rule breaks on the road** (Live side panel): one row per vehicle whose current trip has broken a rule so far, breaking-now first. Each rule carries a NOW (red) or EARLIER (violet) tag, plus what the car is doing at this moment.
 - **How it's built** (`/how-its-built`): all engineering detail and the benchmark live here, never on the operator screens.
 - **Ask** is a query console: a `?` prompt bar with a Run button and a numbered list of questions to try. No chat bubbles or pill chips.
 - **Overview** opens with one written sentence of fleet totals in Fira Code figures instead of a row of KPI tiles.
@@ -70,3 +70,13 @@ The selection colour is #CFE0F1, the focus ring is a 2 px #2F7BD1 outline with a
 - Ask: a facts line instead of an intro paragraph; the numbered questions sit under the prompt bar.
 - A missing trip or vehicle says so in words with a link onward; 4xx errors are never retried.
 - Touch screens get 44 px controls; the map sits in its own stacking layer so it can't cover the tab bar.
+
+## Changes after the fourth critique
+- Two kinds of red became two colours: hatched red = breaking a rule now, solid violet = broke one earlier on this trip. The strip has five groups (now, earlier, idling, driving, parked) that add up to 60; the map uses red and violet diamonds.
+- "Now" and "earlier" are computed on the server from the replay position, so a rule that a trip breaks later no longer shows before it happens. Parked cars report 0 km/h.
+- Trip replay marks idling stretches (amber band), the top speed (ink triangle) and harsh brakes (red ring), with a "Jump to" list for each.
+- Fact lines under page titles are sentences in the text face; their counts filter the table.
+- Every page sets its own tab title. Bad ids show a "not found" page with a heading and a way on.
+- On phones the strip is a picture (not 60 tiny buttons) and the tallies sit on one row.
+- "How it's built" is a pipeline diagram with real counts, the decisions and trade-offs, the checks that run on every push, and what's next.
+- No one-sided accent bars: focus rows use a tint and a full outline.

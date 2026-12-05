@@ -4,8 +4,10 @@ import { ArrowRight, X } from 'lucide-react';
 import { useLiveFleet } from '../components/AndonStrip.jsx';
 import { LiveMap } from '../components/FleetMap.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
+import RuleBadge from '../components/RuleBadge.jsx';
 import { useAlerts } from '../api.js';
 import { alertValue, fmt, STATUS_LABEL, STATUS_TONE } from '../format.js';
+import { useTitle } from '../title.js';
 
 const ELECTRIC = new Set(['EV']);
 const HAS_BATTERY = new Set(['HEV', 'PHEV', 'EV']);
@@ -23,10 +25,10 @@ function VehiclePanel({ v, onClose }) {
           <button type="button" className="btn ghost" onClick={onClose} aria-label="Close vehicle details (Esc)"><X size={16} /></button>
         </div>
       </div>
-      {v.alert && (
-        <div className="panel-body flags-now">
-          {v.alerts.map((a) => <span key={a.id} className="badge stop">{a.rule_label}: {alertValue(a)}</span>)}
-        </div>
+      {v.rules.length > 0 && (
+        <ul className="panel-body rule-lines">
+          {v.rules.map((r) => <RuleLine key={r.rule_key} r={r} />)}
+        </ul>
       )}
       <dl className="telemetry">
         <div><dt>Speed</dt><dd>{fmt(v.speed_kmh)} <span className="small muted">km/h</span></dd></div>
@@ -42,29 +44,43 @@ function VehiclePanel({ v, onClose }) {
   );
 }
 
-// Most urgent first: speeding, then the number of rules broken on the current trip
-const urgency = (v) => (v.alerts.some((a) => a.rule_key === 'speeding') ? 10 : 0) + v.alerts.length;
+// One rule this trip has broken so far: what, how much, and whether it is happening right now
+function RuleLine({ r }) {
+  return (
+    <li className="rule-line">
+      <RuleBadge rule={r.rule_key} label={r.rule_label} />
+      <span className="num">{alertValue(r)}</span>
+      <span className={`when ${r.now ? 'now' : 'earlier'}`}>{r.now ? 'now' : 'earlier'}</span>
+    </li>
+  );
+}
+
+// Breaking a rule right now first (speeding before the rest), then those that broke one earlier
+const urgency = (v) => (v.rule_state === 'now' ? 100 : 0) + (v.rules.some((r) => r.rule_key === 'speeding') ? 10 : 0) + v.rules.length;
 
 function NeedsAttention({ vehicles, onSelect }) {
-  const calling = vehicles.filter((v) => v.alert).sort((a, b) => urgency(b) - urgency(a) || a.veh_id - b.veh_id);
+  const calling = vehicles.filter((v) => v.rule_state).sort((a, b) => urgency(b) - urgency(a) || a.veh_id - b.veh_id);
+  const nowCount = calling.filter((v) => v.rule_state === 'now').length;
   return (
     <section className="panel" aria-labelledby="calling-title" id="needs-attention" tabIndex={-1}>
       <div className="panel-head">
-        <h2 id="calling-title">Broke a rule on this trip</h2>
-        <span className="small muted num">{calling.length} of {vehicles.length}</span>
+        <h2 id="calling-title">Rule breaks on the road</h2>
+        <span className="small muted">{nowCount} now · {calling.length - nowCount} earlier</span>
       </div>
       {calling.length === 0 ? (
-        <p className="panel-body small muted">No vehicle on the road right now has broken a rule on its current trip.</p>
+        <p className="panel-body small muted">No vehicle has broken a rule on its current trip so far.</p>
       ) : (
         <ul className="calling">
           {calling.map((v) => (
             <li key={v.veh_id}>
-              <button type="button" onClick={() => onSelect(v.veh_id)} aria-label={`${v.name}: ${v.alerts.map((a) => `${a.rule_label} ${alertValue(a)}`).join(', ')}. Now ${STATUS_LABEL[v.status].toLowerCase()} at ${v.speed_kmh} km/h`}>
-                <i className={`state-chip ${v.status}`} aria-hidden="true" />
+              <button type="button" onClick={() => onSelect(v.veh_id)} aria-label={`${v.name}: ${v.rules.map((r) => `${r.rule_label} ${alertValue(r)} ${r.now ? 'now' : 'earlier on this trip'}`).join(', ')}. ${STATUS_LABEL[v.status]} at ${v.speed_kmh} km/h`}>
+                <i className={`state-chip alert ${v.rule_state}`} aria-hidden="true" />
                 <b>{v.name}</b>
                 <span className="why">
-                  {v.alerts.map((a) => <span key={a.id} className="why-item">{a.rule_label} <span className="num">{alertValue(a)}</span></span>)}
-                  <span className="now small muted">Now {STATUS_LABEL[v.status].toLowerCase()} · <span className="num">{v.speed_kmh} km/h</span></span>
+                  {v.rules.map((r) => (
+                    <span key={r.rule_key} className="why-item">{r.rule_label} · <span className="num">{alertValue(r)}</span> <span className={`when ${r.now ? 'now' : 'earlier'}`}>{r.now ? 'now' : 'earlier'}</span></span>
+                  ))}
+                  <span className="state small muted">{STATUS_LABEL[v.status]} · <span className="num">{v.speed_kmh}&nbsp;km/h</span></span>
                 </span>
               </button>
             </li>
@@ -76,6 +92,7 @@ function NeedsAttention({ vehicles, onSelect }) {
 }
 
 export default function LivePage() {
+  useTitle('Live');
   const { vehicles, isError, error, refetch } = useLiveFleet();
   const openAlerts = useAlerts('open');
   const [params, setParams] = useSearchParams();
@@ -119,7 +136,8 @@ export default function LivePage() {
           <span><i className="state-chip driving" aria-hidden="true" />Driving</span>
           <span><i className="state-chip idling" aria-hidden="true" />Idling</span>
           <span><i className="state-chip parked" aria-hidden="true" />Parked</span>
-          <span><i className="state-chip alert" aria-hidden="true" />Alert on this trip</span>
+          <span><i className="state-chip alert now" aria-hidden="true" />Breaking a rule now</span>
+          <span><i className="state-chip alert earlier" aria-hidden="true" />Broke one earlier</span>
         </div>
       </div>
     </div>
