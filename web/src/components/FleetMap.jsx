@@ -54,6 +54,17 @@ function FitBounds({ points }) {
 }
 
 // Fit the map to the fleet once, when the first positions arrive (not on every update)
+// Leaflet measures its box once; when the box changes size (menu slimmed, window resized) it must re-measure
+function KeepSized() {
+  const map = useMap();
+  useEffect(() => {
+    const ro = new ResizeObserver(() => map.invalidateSize({ animate: false }));
+    ro.observe(map.getContainer());
+    return () => ro.disconnect();
+  }, [map]);
+  return null;
+}
+
 function FitFleetOnce({ vehicles }) {
   const map = useMap();
   const [done, setDone] = useState(false);
@@ -72,6 +83,7 @@ function FitFleetOnce({ vehicles }) {
 export function LiveMap({ vehicles, selectedId, onSelect, flyTarget }) {
   return (
     <MapContainer center={ANN_ARBOR} zoom={12} className="map" preferCanvas={false} aria-label="Live map of vehicles">
+      <KeepSized />
       <TileLayer url={TILES} attribution={ATTRIBUTION} maxZoom={16} />
       <TileLayer url={LABELS} maxZoom={16} />
       <ZoomGuard />
@@ -98,6 +110,7 @@ export function TripMap({ points, cursor }) {
   const current = points[cursor];
   return (
     <MapContainer center={line[0] || ANN_ARBOR} zoom={13} className="map" aria-label="Map of the trip route">
+      <KeepSized />
       <TileLayer url={TILES} attribution={ATTRIBUTION} maxZoom={16} />
       <TileLayer url={LABELS} maxZoom={16} />
       <FitBounds points={line} />

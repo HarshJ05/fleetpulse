@@ -624,3 +624,42 @@ kbd { font-family: var(--font-num); font-size: 0.85em; padding: 0 4px; border: 1
   .tally .sm { display: inline; }
 }
 .page { grid-template-columns: minmax(0, 1fr); }
+
+/* ---------- slim menu (desktop only) ----------
+   Collapsed, the rail is a 64 px icon strip. Hover or keyboard focus opens the full menu
+   over the page after a short pause (so passing the mouse across doesn't flash it). */
+.rail-toggle {
+  all: unset; box-sizing: border-box; justify-self: start; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 0; font-size: var(--t-sm); color: var(--rail-ink-2); border-radius: var(--radius);
+}
+.rail-toggle:hover { color: #fff; }
+.rail-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (min-width: 901px) {
+  .shell.rail-collapsed { --rail-w: 64px; }
+  /* clip, not hidden: a hidden overflow box can scroll sideways when something inside takes focus */
+  .rail { position: relative; z-index: 1200; width: var(--rail-w); overflow: clip; }
+  .rail-collapsed .rail {
+    width: 64px; padding-left: 10px; padding-right: 10px;
+    transition: width 200ms var(--ease-out) 0ms, box-shadow 200ms var(--ease-out);
+  }
+  .rail-collapsed .rail:hover, .rail-collapsed .rail:has(:focus-visible) {
+    width: 208px; box-shadow: 6px 0 24px rgba(20, 32, 43, 0.22);
+    transition-delay: 140ms;
+  }
+  /* labels fade with the width; they never wrap while it animates */
+  /* the rail's contents keep their full-width layout and the rail clips them, so nothing reflows while it opens */
+  .rail-collapsed .rail > * { width: calc(208px - 20px); flex: none; }
+  .rail-collapsed .rail .rail-foot { margin-top: auto; }
+  .rail .label, .rail .brand-name, .rail .rail-note { transition: opacity 160ms var(--ease-out); }
+  .rail-collapsed .rail:not(:hover):not(:has(:focus-visible)) :is(.label, .brand-name, .rail-note) { opacity: 0; }
+  .rail-collapsed .rail .nav a { position: relative; padding-left: 12px; }
+  .rail-collapsed .rail .brand { padding-left: 8px; }
+  .rail-collapsed .rail:not(:hover):not(:has(:focus-visible)) .nav a .count {
+    position: absolute; top: 1px; left: 24px; margin: 0; min-width: 16px; padding: 0 3px; border-radius: 8px;
+    line-height: 14px; font-size: 10px; text-align: center; background: var(--rail-ink); color: var(--rail); opacity: 1;
+  }
+  .rail-collapsed .rail:not(:hover):not(:has(:focus-visible)) .nav a.active .count { background: var(--rail); color: var(--rail-ink); }
+  .rail-collapsed .rail-foot { padding-left: 8px; }
+}
+@media (max-width: 900px) { .rail-toggle { display: none; } }
+@media (prefers-reduced-motion: reduce) { .rail-collapsed .rail, .rail .label { transition: none !important; } }

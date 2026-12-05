@@ -1,6 +1,6 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { NavLink, Route, Routes } from 'react-router-dom';
-import { BarChart3, BellRing, Route as RouteIcon, Car, Wrench } from 'lucide-react';
+import { BarChart3, BellRing, Route as RouteIcon, Car, PanelLeftClose, PanelLeftOpen, Wrench } from 'lucide-react';
 import AndonStrip from './components/AndonStrip.jsx';
 import { useAlerts } from './api.js';
 
@@ -40,10 +40,17 @@ const NAV = [
   { to: '/ask', label: 'Ask your fleet', short: 'Ask', icon: QueryIcon },
 ];
 
-function Rail() {
+// The menu can be slimmed to an icon strip; hovering (or tabbing into) it shows the full menu over the page.
+// The choice is remembered in this browser.
+const RAIL_KEY = 'fleetpulse.rail';
+function readCollapsed() {
+  try { return localStorage.getItem(RAIL_KEY) === 'collapsed'; } catch { return false; }
+}
+
+function Rail({ collapsed, onToggle }) {
   const { data } = useAlerts('open');
   return (
-    <aside className="rail">
+    <aside className="rail" aria-label="Menu">
       <NavLink to="/" className="brand" aria-label="FleetPulse home">
         <span className="brand-lights" aria-hidden="true">
           <span />
@@ -63,9 +70,14 @@ function Rail() {
         ))}
       </nav>
       <div className="rail-foot">
-        <NavLink to="/how-its-built" className="built-link"><Wrench size={14} aria-hidden="true" /> How it's built</NavLink>
-        <span>Real data: Vehicle Energy Dataset, 349 cars, Ann Arbor MI, Nov–Dec 2017</span>
-        <a href="https://github.com/HarshJ05/fleetpulse" target="_blank" rel="noreferrer">Source on GitHub</a>
+        <button type="button" className="rail-toggle" onClick={onToggle} aria-pressed={collapsed}
+          title={collapsed ? 'Keep the menu open' : 'Slim the menu to icons'}>
+          {collapsed ? <PanelLeftOpen size={16} aria-hidden="true" /> : <PanelLeftClose size={16} aria-hidden="true" />}
+          <span className="label">{collapsed ? 'Keep menu open' : 'Slim menu'}</span>
+        </button>
+        <NavLink to="/how-its-built" className="built-link"><Wrench size={14} aria-hidden="true" /> <span className="label">How it's built</span></NavLink>
+        <span className="rail-note">Real data: Vehicle Energy Dataset, 349 cars, Ann Arbor MI, Nov–Dec 2017</span>
+        <a className="rail-note" href="https://github.com/HarshJ05/fleetpulse" target="_blank" rel="noreferrer">Source on GitHub</a>
       </div>
     </aside>
   );
@@ -81,10 +93,15 @@ function PageFallback() {
 }
 
 export default function App() {
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const toggle = () => setCollapsed((c) => {
+    try { localStorage.setItem(RAIL_KEY, c ? 'open' : 'collapsed'); } catch { /* storage blocked: keep it for this visit */ }
+    return !c;
+  });
   return (
-    <div className="shell">
+    <div className={`shell${collapsed ? ' rail-collapsed' : ''}`}>
       <a href="#main" className="skip">Skip to content</a>
-      <Rail />
+      <Rail collapsed={collapsed} onToggle={toggle} />
       <AndonStrip />
       <main className="main" id="main">
         <Suspense fallback={<PageFallback />}>
