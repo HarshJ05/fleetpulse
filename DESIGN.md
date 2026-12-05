@@ -81,8 +81,9 @@ The selection colour is #CFE0F1, the focus ring is a 2 px #2F7BD1 outline with a
 - "How it's built" is a pipeline diagram with real counts, the decisions and trade-offs, the checks that run on every push, and what's next.
 - No one-sided accent bars: focus rows use a tint and a full outline.
 
-## Slim menu (desktop)
-- The rail can be slimmed to a 64 px icon strip with the button at its foot ("Slim menu" / "Keep menu open"); the choice is saved in the browser.
-- While slim, hovering the strip (after a 140 ms pause, so passing the mouse across doesn't flash it) or tabbing into it opens the full 208 px menu **over** the page with a shadow; nothing underneath moves. Moving away closes it.
-- The open-alerts count rides on the Alerts bell as a small pill while slim.
-- The menu stays visible by default: six destinations and the live alert count are worth the space, and a hidden (hamburger) menu would cost a click on every move. Phones keep the bottom tab bar.
+## Auto-hide menu (desktop)
+- "Auto-hide menu" at the foot of the rail slims it to a 64 px icon strip; "Keep menu open" pins it back. The choice is saved in the browser.
+- While auto-hidden, resting the pointer on the strip for 120 ms opens the full 208 px menu **over** the page (width eases open over 260 ms, labels fade in just behind it); leaving closes it after 220 ms. Keyboard focus opens it too.
+- Right after choosing auto-hide the strip stays shut until the pointer has left once, so the click doesn't pop it straight back open.
+- The open-alerts count rides on the Alerts bell as a small pill while slim. Leaflet maps re-measure when their box changes size.
+- The menu is open by default: six destinations and the live alert count are worth the space, and a hamburger would cost a click on every move. Phones keep the bottom tab bar.

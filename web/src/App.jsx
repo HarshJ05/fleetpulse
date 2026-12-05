@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Route, Routes } from 'react-router-dom';
 import { BarChart3, BellRing, Route as RouteIcon, Car, PanelLeftClose, PanelLeftOpen, Wrench } from 'lucide-react';
 import AndonStrip from './components/AndonStrip.jsx';
@@ -47,10 +47,34 @@ function readCollapsed() {
   try { return localStorage.getItem(RAIL_KEY) === 'collapsed'; } catch { return false; }
 }
 
+// Auto-hide: the slim strip opens when the pointer rests on it (or keyboard focus enters it)
+// and closes a moment after the pointer leaves. Right after you choose auto-hide it stays shut
+// until the pointer has left once, so the click itself doesn't pop it back open.
+function useAutoOpen(collapsed) {
+  const [open, setOpen] = useState(false);
+  const [hold, setHold] = useState(false);
+  const timer = useRef(null);
+  const later = (fn, ms) => { clearTimeout(timer.current); timer.current = setTimeout(fn, ms); };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  if (!collapsed && (open || hold)) { setOpen(false); setHold(false); }
+  return {
+    open: collapsed && open,
+    hold: () => { clearTimeout(timer.current); setOpen(false); setHold(true); },
+    handlers: collapsed ? {
+      onMouseEnter: () => { if (!hold) later(() => setOpen(true), 120); },
+      onMouseLeave: () => { setHold(false); later(() => setOpen(false), 220); },
+      onFocus: (e) => { if (e.target.matches(':focus-visible')) { clearTimeout(timer.current); setOpen(true); } },
+      onBlur: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) later(() => setOpen(false), 0); },
+    } : {},
+  };
+}
+
 function Rail({ collapsed, onToggle }) {
   const { data } = useAlerts('open');
+  const auto = useAutoOpen(collapsed);
+  const toggle = () => { if (!collapsed) auto.hold(); onToggle(); };
   return (
-    <aside className="rail" aria-label="Menu">
+    <aside className="rail" aria-label="Menu" data-open={auto.open} {...auto.handlers}>
       <NavLink to="/" className="brand" aria-label="FleetPulse home">
         <span className="brand-lights" aria-hidden="true">
           <span />
@@ -70,10 +94,10 @@ function Rail({ collapsed, onToggle }) {
         ))}
       </nav>
       <div className="rail-foot">
-        <button type="button" className="rail-toggle" onClick={onToggle} aria-pressed={collapsed}
-          title={collapsed ? 'Keep the menu open' : 'Slim the menu to icons'}>
+        <button type="button" className="rail-toggle" onClick={toggle} aria-pressed={collapsed}
+          title={collapsed ? 'Keep the menu open all the time' : 'Hide the menu to icons; it opens when you point at it'}>
           {collapsed ? <PanelLeftOpen size={16} aria-hidden="true" /> : <PanelLeftClose size={16} aria-hidden="true" />}
-          <span className="label">{collapsed ? 'Keep menu open' : 'Slim menu'}</span>
+          <span className="label">{collapsed ? 'Keep menu open' : 'Auto-hide menu'}</span>
         </button>
         <NavLink to="/how-its-built" className="built-link"><Wrench size={14} aria-hidden="true" /> <span className="label">How it's built</span></NavLink>
         <span className="rail-note">Real data: Vehicle Energy Dataset, 349 cars, Ann Arbor MI, Nov–Dec 2017</span>

@@ -640,25 +640,23 @@ kbd { font-family: var(--font-num); font-size: 0.85em; padding: 0 4px; border: 1
   .rail { position: relative; z-index: 1200; width: var(--rail-w); overflow: clip; }
   .rail-collapsed .rail {
     width: 64px; padding-left: 10px; padding-right: 10px;
-    transition: width 200ms var(--ease-out) 0ms, box-shadow 200ms var(--ease-out);
+    transition: width 260ms var(--ease-out), box-shadow 260ms var(--ease-out);
   }
-  .rail-collapsed .rail:hover, .rail-collapsed .rail:has(:focus-visible) {
-    width: 208px; box-shadow: 6px 0 24px rgba(20, 32, 43, 0.22);
-    transition-delay: 140ms;
-  }
-  /* labels fade with the width; they never wrap while it animates */
+  .rail-collapsed .rail[data-open='true'] { width: 208px; box-shadow: 8px 0 28px rgba(20, 32, 43, 0.24); }
   /* the rail's contents keep their full-width layout and the rail clips them, so nothing reflows while it opens */
   .rail-collapsed .rail > * { width: calc(208px - 20px); flex: none; }
   .rail-collapsed .rail .rail-foot { margin-top: auto; }
-  .rail .label, .rail .brand-name, .rail .rail-note { transition: opacity 160ms var(--ease-out); }
-  .rail-collapsed .rail:not(:hover):not(:has(:focus-visible)) :is(.label, .brand-name, .rail-note) { opacity: 0; }
+  /* labels fade in just behind the width, and out quickly */
+  .rail .label, .rail .brand-name, .rail .rail-note { transition: opacity 120ms var(--ease-out); }
+  .rail-collapsed .rail[data-open='true'] :is(.label, .brand-name, .rail-note) { transition: opacity 200ms var(--ease-out) 80ms; }
+  .rail-collapsed .rail:not([data-open='true']) :is(.label, .brand-name, .rail-note) { opacity: 0; }
   .rail-collapsed .rail .nav a { position: relative; padding-left: 12px; }
   .rail-collapsed .rail .brand { padding-left: 8px; }
-  .rail-collapsed .rail:not(:hover):not(:has(:focus-visible)) .nav a .count {
+  .rail-collapsed .rail:not([data-open='true']) .nav a .count {
     position: absolute; top: 1px; left: 24px; margin: 0; min-width: 16px; padding: 0 3px; border-radius: 8px;
     line-height: 14px; font-size: 10px; text-align: center; background: var(--rail-ink); color: var(--rail); opacity: 1;
   }
-  .rail-collapsed .rail:not(:hover):not(:has(:focus-visible)) .nav a.active .count { background: var(--rail); color: var(--rail-ink); }
+  .rail-collapsed .rail:not([data-open='true']) .nav a.active .count { background: var(--rail); color: var(--rail-ink); }
   .rail-collapsed .rail-foot { padding-left: 8px; }
 }
 @media (max-width: 900px) { .rail-toggle { display: none; } }
