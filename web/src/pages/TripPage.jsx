@@ -9,9 +9,9 @@ import { TripMap } from '../components/FleetMap.jsx';
 import { alertValue, fmt, fmtDateTime, fmtDuration, fmtTime, ruleText, TZ_LABEL } from '../format.js';
 import RuleBadge from '../components/RuleBadge.jsx';
 import { useTitle } from '../title.js';
+import { useChartStyle } from '../components/Charts.jsx';
 
 const SPEEDS = [10, 30, 60];
-const axis = { fontSize: 11, fill: '#4a5b6b', fontFamily: 'Fira Code, monospace' };
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // Plays the trip back: moves a cursor through the points, `speed` times faster than real time
@@ -46,6 +46,7 @@ function usePlayback(points) {
 export default function TripPage() {
   const { vehId, trip } = useParams();
   useTitle(`Unit ${vehId} · trip ${trip}`);
+  const cs = useChartStyle();
   const { data, isLoading, isError, error, refetch } = useTrip(vehId, trip);
   const rules = useRules();
   const allAlerts = useAlerts('all');
@@ -202,16 +203,16 @@ export default function TripPage() {
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={points} margin={{ top: 8, right: 24, left: -8, bottom: 0 }}
               onClick={(e) => { if (e?.activeTooltipIndex != null) { setPlaying(false); setCursor(Number(e.activeTooltipIndex)); } }}>
-              <CartesianGrid stroke="#e6ebef" vertical={false} />
-              {idleSpans.map((sp) => <ReferenceArea key={sp.from} x1={points[sp.from].t} x2={points[sp.to].t} fill="#f2a900" fillOpacity={0.18} stroke="none" ifOverflow="hidden" />)}
-              <XAxis dataKey="t" type="number" domain={[0, duration]} allowDataOverflow tickFormatter={mmss} tick={axis} tickLine={false} axisLine={{ stroke: '#bfc9d2' }} />
-              <YAxis tick={axis} axisLine={false} tickLine={false} unit=" km/h" width={72} domain={[0, yMax]} />
-              <Tooltip labelFormatter={(t) => `+${mmss(t)}`} formatter={(v) => [`${v} km/h`, 'Speed']} contentStyle={{ border: '1px solid #d9e0e6', borderRadius: 6, fontSize: 12 }} />
-              {limitShown && <ReferenceLine y={speedLimit} stroke="#c62828" strokeDasharray="4 3" />}
-              <Line dataKey="speed_kmh" stroke="#24557f" strokeWidth={1.8} dot={false} isAnimationActive={false} />
-              {topPoint && <ReferenceDot x={topPoint.t} y={topPoint.speed_kmh} r={5} fill="#14202b" stroke="#fff" strokeWidth={2} shape={(p) => <path d={`M${p.cx},${p.cy - 6} L${p.cx + 6},${p.cy + 4} L${p.cx - 6},${p.cy + 4} Z`} fill="#14202b" stroke="#fff" strokeWidth={1.5} />} />}
-              {brakes.map((b) => <ReferenceDot key={b.ts} x={b.t} y={b.speed_kmh} r={5} fill="#fff" stroke="#c62828" strokeWidth={2} />)}
-              <ReferenceLine x={current.t} stroke="#14202b" strokeWidth={1.5} />
+              <CartesianGrid {...cs.grid} />
+              {idleSpans.map((sp) => <ReferenceArea key={sp.from} x1={points[sp.from].t} x2={points[sp.to].t} fill={cs.c.call} fillOpacity={0.2} stroke="none" ifOverflow="hidden" />)}
+              <XAxis dataKey="t" type="number" domain={[0, duration]} allowDataOverflow tickFormatter={mmss} tick={cs.axis} tickLine={false} axisLine={cs.axisLine} />
+              <YAxis tick={cs.axis} axisLine={false} tickLine={false} unit=" km/h" width={72} domain={[0, yMax]} />
+              <Tooltip labelFormatter={(t) => `+${mmss(t)}`} formatter={(v) => [`${v} km/h`, 'Speed']} {...cs.tooltip} />
+              {limitShown && <ReferenceLine y={speedLimit} stroke={cs.c.stop} strokeDasharray="4 3" />}
+              <Line dataKey="speed_kmh" stroke={cs.c.series} strokeWidth={1.8} dot={false} isAnimationActive={false} />
+              {topPoint && <ReferenceDot x={topPoint.t} y={topPoint.speed_kmh} r={5} fill={cs.c.ink} stroke={cs.c.ring} strokeWidth={2} shape={(p) => <path d={`M${p.cx},${p.cy - 6} L${p.cx + 6},${p.cy + 4} L${p.cx - 6},${p.cy + 4} Z`} fill={cs.c.ink} stroke={cs.c.ring} strokeWidth={1.5} />} />}
+              {brakes.map((b) => <ReferenceDot key={b.ts} x={b.t} y={b.speed_kmh} r={5} fill={cs.c.panel} stroke={cs.c.stop} strokeWidth={2} />)}
+              <ReferenceLine x={current.t} stroke={cs.c.ink} strokeWidth={1.5} />
             </LineChart>
           </ResponsiveContainer>
         </div>

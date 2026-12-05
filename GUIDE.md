@@ -106,14 +106,14 @@ Rules live in Postgres (`speeding 120 km/h`, `idling 600 s`, `harsh_braking 3`).
 - **Leaflet** draws the maps. Markers glide between updates with a CSS transform transition, which is turned off while zooming.
 - **Recharts** draws the charts. The trips table uses **TanStack Virtual**: only the ~20 rows on screen are in the DOM, so 6,631 rows scroll smoothly.
 - **Trip replay:** a `requestAnimationFrame` loop moves a cursor through the points at 10–60× real time. The map dot, the telemetry and the line on the speed chart all follow that cursor.
-- **Design:** the "andon board" idea comes from car-factory boards, where every station shows green, amber or red. It uses a light theme for a desk monitor in daylight, Fira Sans for text and Fira Code for numbers. Alert states also have a corner notch, so colour isn't the only signal (accessibility). The design was planned with the Impeccable and UI/UX Pro Max design guidelines.
+- **Design:** the "andon board" idea comes from car-factory boards, where every station shows green, amber or red. The layout is map-first like commercial fleet software: the map fills the screen, a docked panel does the triage, and a top bar holds search, replay controls and a light/dark switch. Type is Barlow, drawn from US highway signs. Every state has its own shape as well as colour (accessibility). The design was planned with the Impeccable and UI/UX Pro Max design guidelines.
 - **Accessibility:** keyboard focus rings, a skip link, labels on every input, `aria-pressed` on toggles and reduced-motion support.
 
 ---
 
 ## 7. Testing and CI
 
-- **34 tests** with **Vitest** + **Supertest**. They cover the SQL guard (allowed and blocked queries), every main API route (using fake databases), the replay clock, the live "breaking a rule now / earlier" logic, downsampling and the Gemini fallback logic.
+- **36 tests** with **Vitest** + **Supertest**. They cover the SQL guard (allowed and blocked queries), every main API route (using fake databases), the replay clock, the live "breaking a rule now / earlier" logic, downsampling and the Gemini fallback logic.
 
 **Live rule state.** `/api/live` works out, for each car's current trip, what it has done *so far* in the replay (top speed, idle time, harsh brakes up to this second) by matching the replay offset to the real timestamps in `readings`. A rule is **broken now** while the car is over the speed limit, idling past the idle limit, or within 15 s of the harsh brake that reached the limit; otherwise it was **broken earlier**. Parked cars always report 0 km/h.
 - **GitHub Actions** runs lint → tests → build on every push.

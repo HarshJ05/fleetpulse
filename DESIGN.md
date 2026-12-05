@@ -1,50 +1,53 @@
-# Design: FleetPulse "andon board"
+# Design: FleetPulse, map-first operations on an andon board
 
-The fleet is shown as a production line. Every vehicle is a station that is running, waiting or calling for help, as on the andon boards of Michigan car plants. The visual world lends only type, palette, density and one signature move. Navigation, tables, tabs and inputs stay standard.
+The fleet is shown the way professional fleet platforms show it: the map is the work surface, a docked list does the triage, and a thin top bar carries navigation, search and the replay controls. The product's own idea, the **andon board** of a Michigan car plant (every station running, waiting or calling for help), lives in one place: the board under the top bar. Navigation, tables, tabs and inputs stay standard.
 
 ## Scene
-A fleet operations manager uses a desktop monitor in an office, in daylight, all day. That is why the theme is **light**.
+A fleet operations manager at a desk monitor all day (light theme by default), or a dispatch room in the evening (dark theme). The switch is in the top bar and remembered per browser.
 
-## Colour (Restrained, with the shell committed)
-| Role | Token | Value |
-|---|---|---|
-| Ground | `--ground` | #F4F6F8 |
-| Panel / panel-2 | `--panel`, `--panel-2` | #FFFFFF, #EEF2F5 |
-| Hairlines | `--line`, `--line-strong` | #D9E0E6, #BFC9D2 |
-| Ink | `--ink`, `--ink-2`, `--ink-3` | #14202B, #4A5B6B, #6B7B8A |
-| Rail (navigation shell) | `--rail`, `--rail-ink` | #1F3A52, #E6EEF5 |
-| Primary action | `--action` | #24557F (hover #1B4466) |
-| Andon: running | `--run` | #1E8E3E (soft #E3F3E7) |
-| Andon: call | `--call` / text `--call-ink` | #F2A900 / #8A5300 |
-| Andon: stop | `--stop` | #C62828 (soft #FBE4E4) |
-| Andon: standby | `--standby` | #8796A5 |
+## Colour
+| Role | Token | Light | Dark |
+|---|---|---|---|
+| Ground | `--ground` | #F4F6F8 | #0F1720 |
+| Panel / panel-2 | `--panel`, `--panel-2` | #FFFFFF, #F1F4F7 | #111C26, #16232E |
+| Hairlines | `--line`, `--line-strong` | #DDE3E8, #C3CDD6 | #223140, #2F4152 |
+| Ink | `--ink`, `--ink-2`, `--ink-3` | #14202B, #4A5B6B, #66778A | #E3E9EE, #A3B3C2, #8597A8 |
+| Rail | `--rail`, `--rail-ink` | #1F3A52, #E6EEF5 | #0B1219, #DCE5EC |
+| Action / selection | `--action`, `--select` | #24557F, #1F3A52 | #9CC4E6, #9CC4E6 |
+| Running | `--run` | #1E8E3E | #2FA650 |
+| Waiting (idling) | `--call` | #F2A900 | #F2B01E |
+| Breaking a rule now | `--stop` | #C62828 | #E04848 |
+| Broke one earlier | `--mark` | #7B4FB8 | #9A72D6 |
+| Parked | `--standby-edge` | #5E6F7E outline | #A3B3C2 outline |
 
-Signal colours appear **only** where they mean state: strip cells, map markers, badges, the brake marks and the speeding line. State is never colour alone: in the strip, idling cells carry a corner notch and alert cells a diagonal hazard hatch; on the map, driving is a square, idling a circle, parked a small square and an alert a diamond. A fourth signal, **violet `#7B4FB8`**, means "broke a rule earlier on this trip"; red (hatched) means "breaking a rule right now". Chart series use ink and steel blue, never the signal colours.
+Signal colours mean vehicle state and nothing else. State is never colour alone: one symbol set is shared by the board, map, legend and lists (square = driving, round = idling, outlined square = parked, diamond with a ring = breaking a rule now, plain diamond = broke one earlier on this trip); on the board, idling cells are notched and "now" cells hatched. Rules are categories, so they get plain outlined badges with a glyph. Charts use steel blue and ink. Charts and map paths take their colours from `useColors()` because SVG attributes can't read CSS variables.
 
 ## Type
-- **Fira Sans** 400/500/600 for all UI text. One family, fixed rem scale: 12 / 13 / 14 / 16 / 20 / 24.
-- **Fira Code** with tabular figures (`.num`) for every number, time and ID, and for code and SQL.
-- Headings use `text-wrap: balance`. There are no eyebrows or kickers.
+- **Barlow** (drawn from US highway signage) for all text, with tabular figures (`.num`) for every number, time and ID. **Barlow Semi Condensed** 600 for page titles and the top-bar crumbs, **Barlow Condensed** 600 for the big board counts and telemetry figures.
+- Scale 12 / 13 / 15 / 17 / 22 / 28 px. Headings use `text-wrap: balance`; no eyebrows, kickers or spaced capitals.
 
 ## Shape and density
-- Radius 6 px on panels and controls, 2 px on strip cells and 3 px on badges. Borders are 1 px hairlines, and there are no decorative shadows. Only floating map UI and tooltips get a soft shadow.
-- Dense app shell: 208 px rail, 64 px status strip, then the work area. Tables use 36 px rows. KPIs share one bordered row, with hairline dividers between them instead of separate cards.
+- Hairline borders, no decorative shadows (only the callout, the find menu and the toast float). Radius 4 px on sections, 6 px on controls.
+- Shell: a 64 px auto-hiding icon rail (216 px when open), a 52 px top bar, the board, then the work area. Table pages run edge to edge under their page head; Overview, Trip and How it's built keep framed sections.
 
-## Signature move: the andon strip
-The 64 px band at the top of every page has one cell per live vehicle: green when driving, amber (notched) when idling, outlined grey when parked, red (notched) when the vehicle's current trip broke a rule. The tally counts sit on the left; on the right, the replay clock shows where the 60-minute loop of Nov–Dec 2017 trips is (`33:21 /60:00`). There is no pulsing dot. A cell fades colour over 200 ms, lifts 1 px on hover (fine pointers only) and scales to 0.94 on press. Clicking a cell selects the vehicle on the Live map.
+## The board (signature)
+Each state group has its count over its own lights: Breaking a rule · Broke one earlier · Idling · Driving · Parked, always adding up to 60. Lights are 9 × 22 px; hover or focus shows the vehicle in a tooltip; the whole board is one keyboard stop (arrow keys, Home, End, Enter). On phones it becomes a picture of 4 px lights under short labels.
+
+## Live
+The map fills the work area. Top-left: zoom and "show the whole fleet". Bottom-left: the legend, drawn with the real symbols. Right: a 372 px docked panel with tabs (Rule breaks · All vehicles · Alerts) and lists grouped under "Breaking a rule now" and "Broke a rule earlier on this trip". Selecting a row or marker rings the vehicle on the map and opens a callout with the rule, speed, engine and links to replay the trip or open its history.
+
+## Top bar
+FleetPulse / page name / detail · Find a unit or trip (combobox: "359" opens Unit 359, "359 2183" opens that trip) · replay controls (pause, 1× / 4× / 16×, position in the 60-minute loop, "Back to shared clock" once you've taken control) · theme switch. A paused or sped-up replay is the visitor's own: the position is sent with each poll (`/api/live?at=`).
 
 ## Motion
-- 150–200 ms colour/background transitions with `cubic-bezier(0.23, 1, 0.32, 1)`. Buttons scale to 0.97 on press.
-- Map markers glide linearly between the 2 s updates (1.9 s transform). The glide is disabled during zoom.
-- Skeletons shimmer while loading. Nothing pulses.
-- With `prefers-reduced-motion`, all movement is removed and only the colour transitions remain.
-
-## Components
-Rail nav (the active item is inverted), andon strip, panels with a head and body, KPI row, data table and virtual table (sortable headers with `aria-sort`), badges (run/call/stop/standby/plain), segmented tabs (`aria-pressed`), buttons (default/primary/ghost), inputs and selects, chips (Ask examples), telemetry grid (`dl`), alert list, jump list (trip brakes), maps (Esri light grey tiles, square markers with white borders), and Recharts with Fira Code ticks and #E6EBEF grid lines.
+- 120–260 ms colour and size transitions with `cubic-bezier(0.23, 1, 0.32, 1)`; buttons scale to 0.97 on press.
+- Map markers glide linearly between the 2 s updates (disabled while zooming). Skeletons shimmer while loading. Nothing pulses.
+- With `prefers-reduced-motion`, movement is removed and only colour transitions remain.
 
 ## Browser surfaces
-The selection colour is #CFE0F1, the focus ring is a 2 px #2F7BD1 outline with a 2 px offset, scrollbars are thin #BFC9D2, link underlines are offset 3 px, and the theme colour is the rail blue.
+Focus ring 2 px `--focus` with a 2 px offset; selection tinted with `--select-fill`; thin scrollbars in `--line-strong`; link underlines offset 3 px.
 
+# History
 ## Screens added after the first critique
 - **Rule breaks on the road** (Live side panel): one row per vehicle whose current trip has broken a rule so far, breaking-now first. Each rule carries a NOW (red) or EARLIER (violet) tag, plus what the car is doing at this moment.
 - **How it's built** (`/how-its-built`): all engineering detail and the benchmark live here, never on the operator screens.

@@ -62,6 +62,23 @@ describe('live rule state', () => {
     const braked = ruleState({ status: 'driving', speed_kmh: 30 }, { max_speed: 80, idle_s: 900, harsh_brakes: 3, last_brake_s: 4 }, rules);
     expect(braked.map((r) => [r.rule_key, r.now])).toEqual([['idling', false], ['harsh_braking', true]]);
   });
+  it('never says a parked car is braking right now', () => {
+    const r = ruleState({ status: 'parked', speed_kmh: 0 }, { max_speed: 60, idle_s: 0, harsh_brakes: 3, last_brake_s: 2 }, rules);
+    expect(r).toEqual([{ rule_key: 'harsh_braking', rule_label: 'Harsh braking', value: 3, now: false }]);
+  });
+  it('replays from the position a visitor asks for', async () => {
+    clearVehicleCache();
+    let seenPos;
+    const ch = fakeClickHouse([
+      [/so_far/, () => []],
+      [/FROM live_replay/, (p) => { seenPos = p.pos; return []; }],
+    ]);
+    const app = createApp({ ch, pg: fakePostgres(), env: {}, now: () => 90_000, limits: false });
+    await request(app).get('/api/live?at=1234567');
+    expect(seenPos).toBe(1234567);
+    await request(app).get('/api/live?at=99999999');
+    expect(seenPos).toBe(90_000);
+  });
   it('ignores rules a visitor switched off', () => {
     const off = rules.map((r) => (r.key === 'speeding' ? { ...r, enabled: false } : r));
     expect(ruleState({ status: 'driving', speed_kmh: 130 }, { max_speed: 131, idle_s: 0, harsh_brakes: 0, last_brake_s: null }, off)).toEqual([]);

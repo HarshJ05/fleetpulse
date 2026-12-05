@@ -1,25 +1,36 @@
 // Leaflet map with one square marker per vehicle. Markers glide between the
 // 2-second position updates with a CSS transition (turned off while zooming).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { MapContainer, Marker, TileLayer, Polyline, CircleMarker, Tooltip, useMap } from 'react-leaflet';
+import { Maximize } from 'lucide-react';
+import { markerHtml, markerState } from './Markers.jsx';
+import { useColors, useTheme } from '../theme.js';
 
 const ANN_ARBOR = [42.275, -83.735];
-// Esri's light grey canvas: free, no API key, and quiet enough for coloured markers to stand out
-const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}';
-const LABELS = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}';
+// Esri's grey canvases (light and dark): free, no API key, and quiet enough for coloured markers to stand out
+const esri = (name) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${name}/MapServer/tile/{z}/{y}/{x}`;
+const BASEMAP = {
+  light: { tiles: esri('World_Light_Gray_Base'), labels: esri('World_Light_Gray_Reference') },
+  dark: { tiles: esri('World_Dark_Gray_Base'), labels: esri('World_Dark_Gray_Reference') },
+};
+function Basemap() {
+  const theme = useTheme();
+  return (
+    <>
+      <TileLayer key={`t-${theme}`} url={BASEMAP[theme].tiles} attribution={ATTRIBUTION} maxZoom={16} />
+      <TileLayer key={`l-${theme}`} url={BASEMAP[theme].labels} maxZoom={16} />
+    </>
+  );
+}
 const ATTRIBUTION = 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
 
 const iconCache = new Map();
 function vehicleIcon(state, selected) {
   const key = `${state}:${selected}`;
   if (!iconCache.has(key)) {
-    iconCache.set(key, L.divIcon({
-      className: 'veh-wrap',
-      html: `<div class="veh-marker ${state}${selected ? ' selected' : ''}"></div>`,
-      iconSize: [14, 14],
-      iconAnchor: [7, 7],
-    }));
+    const size = selected ? 34 : 18;
+    iconCache.set(key, L.divIcon({ className: 'veh-wrap', html: markerHtml(state, selected), iconSize: [size, size], iconAnchor: [size / 2, size / 2] }));
   }
   return iconCache.get(key);
 }
@@ -65,66 +76,94 @@ function KeepSized() {
   return null;
 }
 
+// Fit to where most of the fleet is (5th–95th percentile), so one far-away car doesn't zoom everything out
+function fitFleet(map, vehicles) {
+  const pick = (xs, q) => xs[Math.min(xs.length - 1, Math.max(0, Math.round(q * (xs.length - 1))))];
+  const lats = vehicles.map((v) => v.lat).sort((a, b) => a - b);
+  const lons = vehicles.map((v) => v.lon).sort((a, b) => a - b);
+  map.fitBounds([[pick(lats, 0.05), pick(lons, 0.05)], [pick(lats, 0.95), pick(lons, 0.95)]], { padding: [32, 32], maxZoom: 14 });
+}
+
+// Fit once, when the first positions arrive (not on every update)
 function FitFleetOnce({ vehicles }) {
   const map = useMap();
   const [done, setDone] = useState(false);
   useEffect(() => {
     if (done || vehicles.length === 0) return;
-    // Fit to where most of the fleet is (5th–95th percentile), so one far-away car doesn't zoom everything out
-    const pick = (xs, q) => xs[Math.min(xs.length - 1, Math.max(0, Math.round(q * (xs.length - 1))))];
-    const lats = vehicles.map((v) => v.lat).sort((a, b) => a - b);
-    const lons = vehicles.map((v) => v.lon).sort((a, b) => a - b);
-    map.fitBounds([[pick(lats, 0.05), pick(lons, 0.05)], [pick(lats, 0.95), pick(lons, 0.95)]], { padding: [24, 24], maxZoom: 14 });
+    fitFleet(map, vehicles);
     setDone(true);
   }, [map, vehicles, done]);
   return null;
 }
 
-export function LiveMap({ vehicles, selectedId, onSelect, flyTarget }) {
+// A map control under the zoom buttons that brings the whole fleet back into view
+function FitFleetButton({ vehicles }) {
+  const map = useMap();
+  const ref = useRef(null);
+  useEffect(() => { if (ref.current) L.DomEvent.disableClickPropagation(ref.current); }, []);
+  return (
+    <div className="leaflet-top leaflet-left fit-ctl" ref={ref}>
+      <div className="leaflet-bar leaflet-control">
+        <button type="button" className="fit-btn" onClick={() => fitFleet(map, vehicles)} aria-label="Show the whole fleet" title="Show the whole fleet">
+          <Maximize size={15} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function LiveMap({ vehicles, selectedId, onSelect, flyTarget, callout }) {
   return (
     <MapContainer center={ANN_ARBOR} zoom={12} className="map" preferCanvas={false} aria-label="Live map of vehicles">
       <KeepSized />
-      <TileLayer url={TILES} attribution={ATTRIBUTION} maxZoom={16} />
-      <TileLayer url={LABELS} maxZoom={16} />
+      <Basemap />
       <ZoomGuard />
       <FitFleetOnce vehicles={vehicles} />
+      <FitFleetButton vehicles={vehicles} />
       <FlyTo target={flyTarget} />
-      {vehicles.map((v) => (
-        <Marker
-          key={v.veh_id}
-          position={[v.lat, v.lon]}
-          icon={vehicleIcon(v.rule_state ? `alert ${v.rule_state}` : v.status, v.veh_id === selectedId)}
-          eventHandlers={{ click: () => onSelect(v.veh_id) }}
-          keyboard={false}
-          title={v.name}
-          zIndexOffset={v.veh_id === selectedId ? 1000 : 0}
-        />
-      ))}
+      {vehicles.map((v) => {
+        const sel = v.veh_id === selectedId;
+        return (
+          <Marker
+            key={v.veh_id}
+            position={[v.lat, v.lon]}
+            icon={vehicleIcon(markerState(v), sel)}
+            eventHandlers={{ click: () => onSelect(v.veh_id) }}
+            keyboard={false}
+            title={v.name}
+            zIndexOffset={sel ? 1000 : v.rule_state === 'now' ? 500 : v.rule_state ? 400 : 0}
+          >
+            {sel && callout && (
+              <Tooltip permanent interactive direction="right" offset={[16, 0]} className="callout" opacity={1}>{callout}</Tooltip>
+            )}
+          </Marker>
+        );
+      })}
     </MapContainer>
   );
 }
 
 export function TripMap({ points, cursor }) {
+  const c = useColors();
   const line = useMemo(() => points.map((p) => [p.lat, p.lon]), [points]);
   const brakes = useMemo(() => points.filter((p) => p.harsh_brake === 1), [points]);
   const current = points[cursor];
   return (
     <MapContainer center={line[0] || ANN_ARBOR} zoom={13} className="map" aria-label="Map of the trip route">
       <KeepSized />
-      <TileLayer url={TILES} attribution={ATTRIBUTION} maxZoom={16} />
-      <TileLayer url={LABELS} maxZoom={16} />
+      <Basemap />
       <FitBounds points={line} />
       <div className="map-key" aria-hidden="true"><span><i className="k start" />Start</span><span><i className="k end" />End</span><span><i className="k now" />Now</span><span><i className="k brake" />Harsh brake</span></div>
-      <Polyline positions={line} pathOptions={{ color: '#24557f', weight: 4, opacity: 0.85 }} />
+      <Polyline positions={line} pathOptions={{ color: c.series, weight: 4, opacity: 0.9 }} />
       {brakes.map((p) => (
-        <CircleMarker key={p.ts} center={[p.lat, p.lon]} radius={7} pathOptions={{ color: '#c62828', weight: 2, fillColor: '#fff', fillOpacity: 1 }}>
+        <CircleMarker key={p.ts} center={[p.lat, p.lon]} radius={7} pathOptions={{ color: c.stop, weight: 2, fillColor: c.panel, fillOpacity: 1 }}>
           <Tooltip>Harsh brake: {p.accel} km/h per second</Tooltip>
         </CircleMarker>
       ))}
-      {line.length > 0 && <CircleMarker center={line[0]} radius={6} pathOptions={{ color: '#24557f', weight: 3, fillColor: '#fff', fillOpacity: 1 }}><Tooltip>Start</Tooltip></CircleMarker>}
-      {line.length > 0 && <CircleMarker center={line[line.length - 1]} radius={6} pathOptions={{ color: '#fff', weight: 2, fillColor: '#24557f', fillOpacity: 1 }}><Tooltip>End</Tooltip></CircleMarker>}
+      {line.length > 0 && <CircleMarker center={line[0]} radius={6} pathOptions={{ color: c.series, weight: 3, fillColor: c.panel, fillOpacity: 1 }}><Tooltip>Start</Tooltip></CircleMarker>}
+      {line.length > 0 && <CircleMarker center={line[line.length - 1]} radius={6} pathOptions={{ color: c.ring, weight: 2, fillColor: c.series, fillOpacity: 1 }}><Tooltip>End</Tooltip></CircleMarker>}
       {current && (
-        <CircleMarker center={[current.lat, current.lon]} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: '#14202b', fillOpacity: 1 }}><Tooltip>Now</Tooltip></CircleMarker>
+        <CircleMarker center={[current.lat, current.lon]} radius={8} pathOptions={{ color: c.ring, weight: 3, fillColor: c.ink, fillOpacity: 1 }}><Tooltip>Now</Tooltip></CircleMarker>
       )}
     </MapContainer>
   );

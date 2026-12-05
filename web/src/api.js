@@ -1,6 +1,7 @@
 // Small fetch helpers + React Query hooks shared by every page
 import { useQuery } from '@tanstack/react-query';
 import { overrideQuery, useRuleOverrides } from './rules.js';
+import { replayPosition, useReplay } from './clock.js';
 
 export async function api(path, options = {}) {
   const res = await fetch(`/api${path}`, {
@@ -18,8 +19,14 @@ const withRules = (path, q) => (q ? `${path}${path.includes('?') ? '&' : '?'}${q
 export const useLive = () => {
   // The server decides "breaking a rule now" vs "broke one earlier", using this visitor's thresholds
   const q = overrideQuery(useRuleOverrides());
+  const replay = useReplay();
   return useQuery({
-    queryKey: ['live', q], queryFn: () => api(withRules('/live', q)), refetchInterval: 2000, staleTime: 0,
+    queryKey: ['live', q, replay.own, replay.paused, replay.speed],
+    queryFn: () => {
+      const at = replay.own ? `${q ? '&' : '?'}at=${replayPosition()}` : '';
+      return api(`${withRules('/live', q)}${at}`);
+    },
+    refetchInterval: replay.paused ? false : 2000, staleTime: 0,
     refetchIntervalInBackground: false, placeholderData: (prev) => prev,
   });
 };

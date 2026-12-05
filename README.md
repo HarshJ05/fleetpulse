@@ -12,7 +12,7 @@
 
 | Page | What you can do |
 |---|---|
-| **Live** | Watch 60 vehicles move on a map. The **andon strip** at the top has one light per vehicle: green when driving, amber when idling, grey when parked, red when its current trip broke a rule. Click a light to fly to the car and see its speed, rpm, fuel rate and battery. |
+| **Live** | A full-screen map of 60 vehicles with a docked triage panel. The **andon board** under the top bar has one light per vehicle, grouped with a count over each group: hatched red = breaking a rule right now, violet = broke one earlier on this trip, amber = idling, green = driving, outlined = parked. Pause the replay or run it at 4× / 16×, find any unit from the top bar, and switch between light and dark themes. |
 | **Overview** | Fleet KPIs, distance and harsh brakes per day, fuel efficiency by powertrain, and a live **benchmark** of raw data vs the materialized view. |
 | **Alerts** | Trips that broke a rule (speeding > 120 km/h, > 10 min idling, ≥ 3 harsh brakes). Edit a threshold and the alerts are recalculated instantly (your edits stay in your browser, so other visitors still see the defaults). Acknowledge an alert with a note, tick several rows to acknowledge them together, or press A on a focused row. |
 | **Trips** | All 6,631 trips in a sortable, filterable table that only renders the visible rows. |
@@ -72,7 +72,7 @@ npm install
 cp .env.example .env          # point DATABASE_URL and CLICKHOUSE_URL at your servers
 npm run setup-db              # creates tables, loads data/ into both databases (~30 s)
 npm run dev                   # API on :3001, website on http://localhost:5173
-npm test                      # 34 tests (SQL guard, API routes, live rule state, AI fallback and timeouts)
+npm test                      # 36 tests (SQL guard, API routes, live rule state, replay position, AI fallback and timeouts)
 ```
 
 To rebuild the data from the original dataset: download the weekly CSVs from [github.com/gsoh/VED](https://github.com/gsoh/VED), then run `python data-prep/prepare.py <csv-folder> <xlsx-folder>`.

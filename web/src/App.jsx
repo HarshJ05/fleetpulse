@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Route, Routes } from 'react-router-dom';
 import { BarChart3, BellRing, Route as RouteIcon, Car, PanelLeftClose, PanelLeftOpen, Wrench } from 'lucide-react';
+import TopBar from './components/TopBar.jsx';
 import AndonStrip from './components/AndonStrip.jsx';
 import { useAlerts } from './api.js';
 
@@ -43,8 +44,9 @@ const NAV = [
 // The menu can be slimmed to an icon strip; hovering (or tabbing into) it shows the full menu over the page.
 // The choice is remembered in this browser.
 const RAIL_KEY = 'fleetpulse.rail';
+// Auto-hidden by default (the map gets the room); "Keep menu open" is remembered
 function readCollapsed() {
-  try { return localStorage.getItem(RAIL_KEY) === 'collapsed'; } catch { return false; }
+  try { return localStorage.getItem(RAIL_KEY) !== 'open'; } catch { return true; }
 }
 
 // Auto-hide: the slim strip opens when the pointer rests on it (or keyboard focus enters it)
@@ -126,6 +128,7 @@ export default function App() {
     <div className={`shell${collapsed ? ' rail-collapsed' : ''}`}>
       <a href="#main" className="skip">Skip to content</a>
       <Rail collapsed={collapsed} onToggle={toggle} />
+      <TopBar />
       <AndonStrip />
       <main className="main" id="main">
         <Suspense fallback={<PageFallback />}>

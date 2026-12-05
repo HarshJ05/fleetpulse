@@ -36,11 +36,11 @@ export default function OverviewPage() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', gap: 16 }}>
         <section className="panel">
           <div className="panel-head"><h2>Distance driven per day</h2><span className="small muted">km</span></div>
-          <div className="panel-body">{data ? <LineSeries data={data.daily} x="day" xFormat={fmtDate} series={[{ key: 'km', name: 'km', color: '#24557f' }]} /> : <div className="skeleton" style={{ height: 240 }} />}</div>
+          <div className="panel-body">{data ? <LineSeries data={data.daily} x="day" xFormat={fmtDate} series={[{ key: 'km', name: 'km' }]} /> : <div className="skeleton" style={{ height: 240 }} />}</div>
         </section>
         <section className="panel">
           <div className="panel-head"><h2>Harsh brakes per day</h2><span className="small muted">events</span></div>
-          <div className="panel-body">{data ? <BarSeries data={data.daily} x="day" y="harsh_brakes" name="Harsh brakes" color="#4a5b6b" xFormat={fmtDate} /> : <div className="skeleton" style={{ height: 240 }} />}</div>
+          <div className="panel-body">{data ? <BarSeries data={data.daily} x="day" y="harsh_brakes" name="Harsh brakes" color="muted" xFormat={fmtDate} /> : <div className="skeleton" style={{ height: 240 }} />}</div>
         </section>
       </div>
 

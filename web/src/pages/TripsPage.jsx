@@ -43,7 +43,7 @@ export default function TripsPage() {
   }), [data, q, flag]);
 
   return (
-    <div className="page">
+    <div className="page flush">
       <div className="page-head">
         <div>
           <h1>Trips</h1>

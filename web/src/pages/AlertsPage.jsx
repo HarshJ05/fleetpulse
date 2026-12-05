@@ -206,7 +206,7 @@ export default function AlertsPage() {
 
   const columns = [
     ...(status !== 'acknowledged' && openRows.length ? [{
-      key: 'pick', width: '36px', sortable: false, hideInCard: true,
+      key: 'pick', width: '48px', sortable: false, hideInCard: true,
       label: <input type="checkbox" aria-label="Select all open alerts shown" checked={allPicked}
         ref={(el) => { if (el) el.indeterminate = selected.length > 0 && !allPicked; }}
         onChange={() => setPicked(allPicked ? new Set() : new Set(openRows.slice(0, BULK_MAX).map((r) => r.id)))} />,
@@ -223,7 +223,7 @@ export default function AlertsPage() {
   ];
 
   return (
-    <div className="page">
+    <div className="page flush">
       <div className="page-head">
         <div>
           <h1>Alerts</h1>

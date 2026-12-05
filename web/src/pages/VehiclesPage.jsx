@@ -47,7 +47,7 @@ export default function VehiclesPage() {
     && (!q || v.name.toLowerCase().includes(q) || (v.engine || '').toLowerCase().includes(q))), [data, type, q]);
 
   return (
-    <div className="page">
+    <div className="page flush">
       <div className="page-head">
         <div><h1>Vehicles</h1><p className="facts">{data ? `${fmt(data.vehicles.length)} vehicles, driven 1 Nov – 26 Dec 2017.` : ' '}</p></div>
       </div>

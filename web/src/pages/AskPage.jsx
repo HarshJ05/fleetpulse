@@ -22,7 +22,7 @@ export function humanize(col) {
 function ResultChart({ r }) {
   const { type, x, y } = r.chart || {};
   if (!r.rows.length || !x || !y || !(x in r.rows[0]) || !(y in r.rows[0])) return null;
-  if (type === 'line') return <LineSeries data={r.rows} x={x} series={[{ key: y, name: humanize(y), color: '#24557f' }]} height={220} />;
+  if (type === 'line') return <LineSeries data={r.rows} x={x} series={[{ key: y, name: humanize(y) }]} height={220} />;
   if (type === 'bar') {
     const vertical = r.rows.length <= 12 && typeof r.rows[0][x] === 'string';
     return <BarSeries data={r.rows} x={x} y={y} name={humanize(y)} layout={vertical ? 'vertical' : 'horizontal'} height={vertical ? Math.max(160, r.rows.length * 30) : 220} />;

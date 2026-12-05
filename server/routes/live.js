@@ -22,8 +22,9 @@ export function ruleState(v, soFar, rules) {
     out.push({ rule_key: 'idling', rule_label: on.idling.label, value: Math.round(soFar.idle_s), now: v.status === 'idling' });
   }
   if (on.harsh_braking && soFar.harsh_brakes >= on.harsh_braking.threshold) {
+    // a parked car can't be braking right now, however recent its last brake was
     out.push({ rule_key: 'harsh_braking', rule_label: on.harsh_braking.label, value: soFar.harsh_brakes,
-      now: soFar.last_brake_s !== null && soFar.last_brake_s <= HARSH_NOW_S });
+      now: v.status !== 'parked' && soFar.last_brake_s !== null && soFar.last_brake_s <= HARSH_NOW_S });
   }
   return out;
 }
@@ -32,7 +33,10 @@ export function liveRoutes({ ch, pg, now = Date.now }) {
   const r = Router();
 
   r.get('/live', async (req, res) => {
-    const pos = loopPosition(now());
+    // The replay position comes from the clock, unless the visitor paused or sped up their replay
+    // and sends their own position (?at=, milliseconds into the 60-minute loop)
+    const at = Number(req.query.at);
+    const pos = Number.isInteger(at) && at >= 0 && at < LOOP_MS ? at : loopPosition(now());
     // For each vehicle take its newest reading at or before the current loop position.
     // "rank" pushes readings from before `pos` above those after it, so a vehicle that
     // has not started yet in this loop shows where it ended in the previous loop.
