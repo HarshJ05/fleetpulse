@@ -87,13 +87,14 @@ function VehicleLists({ vehicles, selectedId, onSelect, tab, setTab, openTotal }
   );
 }
 
-export default function LivePage() {
+// Live stays mounted while you visit other pages (hidden, still updating), so coming back is instant
+export default function LivePage({ active = true }) {
   const { vehicles, isError, error, refetch } = useLiveFleet();
-  useTitle('Live', { detail: vehicles.length ? `${vehicles.length} vehicles on the replay loop` : '' });
+  useTitle('Live', { detail: vehicles.length ? `${vehicles.length} vehicles on the replay loop` : '', enabled: active });
   const openAlerts = useAlerts('open');
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState('breaks');
-  const selectedId = params.get('v') ? Number(params.get('v')) : null;
+  const selectedId = active && params.get('v') ? Number(params.get('v')) : null;
   const selected = vehicles.find((v) => v.veh_id === selectedId);
   const select = (id) => setParams(id == null ? {} : { v: String(id) });
 
@@ -110,11 +111,11 @@ export default function LivePage() {
 
   // Esc closes the callout
   useEffect(() => {
-    if (!selectedId) return undefined;
+    if (!selectedId || !active) return undefined;
     const onKey = (e) => { if (e.key === 'Escape' && !e.target.closest?.('input, textarea')) setParams({}); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedId, setParams]);
+  }, [selectedId, setParams, active]);
 
   return (
     <div className="live">

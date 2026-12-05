@@ -79,6 +79,11 @@ describe('live rule state', () => {
     await request(app).get('/api/live?at=99999999');
     expect(seenPos).toBe(90_000);
   });
+  it('lets the CDN keep history but never live positions or alerts', async () => {
+    const { app } = setup();
+    expect((await request(app).get('/api/trips')).headers['cache-control']).toMatch(/s-maxage=86400/);
+    expect((await request(app).get('/api/alerts')).headers['cache-control'] || '').not.toMatch(/s-maxage/);
+  });
   it('ignores rules a visitor switched off', () => {
     const off = rules.map((r) => (r.key === 'speeding' ? { ...r, enabled: false } : r));
     expect(ruleState({ status: 'driving', speed_kmh: 130 }, { max_speed: 131, idle_s: 0, harsh_brakes: 0, last_brake_s: null }, off)).toEqual([]);

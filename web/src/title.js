@@ -6,14 +6,14 @@ import { createStore } from './store.js';
 const store = createStore({ name: '', detail: '' });
 export const usePageName = () => useSyncExternalStore(store.subscribe, store.get, store.get);
 
-export function useTitle(title, { name, detail } = {}) {
+export function useTitle(title, { name, detail, enabled = true } = {}) {
   const [first, ...rest] = (title || '').split(' · ');
   const crumb = name ?? first;
   const extra = detail ?? rest.join(' · ');
   useEffect(() => {
-    document.title = title ? `${title} — FleetPulse` : 'FleetPulse';
-  }, [title]);
+    if (enabled) document.title = title ? `${title} — FleetPulse` : 'FleetPulse';
+  }, [title, enabled]);
   useEffect(() => {
-    store.set({ name: crumb, detail: extra });
-  }, [crumb, extra]);
+    if (enabled) store.set({ name: crumb, detail: extra });
+  }, [crumb, extra, enabled]);
 }

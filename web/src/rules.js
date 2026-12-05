@@ -22,6 +22,8 @@ export function resetRuleOverrides() {
   listeners.forEach((l) => l());
 }
 
+export const readRuleOverrides = () => current;
+
 export function useRuleOverrides() {
   return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => current, () => current);
 }

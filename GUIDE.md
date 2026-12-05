@@ -113,7 +113,7 @@ Rules live in Postgres (`speeding 120 km/h`, `idling 600 s`, `harsh_braking 3`).
 
 ## 7. Testing and CI
 
-- **36 tests** with **Vitest** + **Supertest**. They cover the SQL guard (allowed and blocked queries), every main API route (using fake databases), the replay clock, the live "breaking a rule now / earlier" logic, downsampling and the Gemini fallback logic.
+- **37 tests** with **Vitest** + **Supertest**. They cover the SQL guard (allowed and blocked queries), every main API route (using fake databases), the replay clock, the live "breaking a rule now / earlier" logic, downsampling and the Gemini fallback logic.
 
 **Live rule state.** `/api/live` works out, for each car's current trip, what it has done *so far* in the replay (top speed, idle time, harsh brakes up to this second) by matching the replay offset to the real timestamps in `readings`. A rule is **broken now** while the car is over the speed limit, idling past the idle limit, or within 15 s of the harsh brake that reached the limit; otherwise it was **broken earlier**. Parked cars always report 0 km/h.
 - **GitHub Actions** runs lint → tests → build on every push.
@@ -142,3 +142,9 @@ Rules live in Postgres (`speeding 120 km/h`, `idling 600 s`, `harsh_braking 3`).
 - **60** vehicles in the live loop, updated every **2 s**
 - **479** alerts at default thresholds: 224 speeding, 106 idling, 149 harsh braking
 - **28** tests · **7** pages · **2** databases
+
+## Speed
+- **History is cached at the CDN edge.** `/api/overview`, `/api/vehicles(/:id)` and `/api/trips(/:veh/:trip)` send `Cache-Control: s-maxage=86400, stale-while-revalidate`, because 2017 data never changes. Vercel answers repeat requests from its edge without waking the function or ClickHouse (which sleeps after 15 idle minutes). Alerts, rules and live positions are never cached.
+- **No waterfalls between pages.** Each page's code chunk and its first data request start together when the pointer or keyboard focus reaches its menu item; after the first page settles, every other page's code is fetched while the browser is idle (`web/src/pages.js`).
+- **Live is kept mounted.** Leaving the Live page hides it instead of tearing down the map, so coming back doesn't rebuild Leaflet and 60 markers.
+- History queries use `staleTime: Infinity`, so a page revisited in the same session renders from memory.

@@ -133,7 +133,7 @@ export default function BuiltPage() {
           <section className="panel" aria-labelledby="checks-title">
             <div className="panel-head"><h2 id="checks-title">Checks on every push</h2></div>
             <ul className="panel-body check-list">
-              <li><b className="num">36</b> API tests (Vitest, Supertest) against fake databases, including the SQL guard</li>
+              <li><b className="num">37</b> API tests (Vitest, Supertest) against fake databases, including the SQL guard</li>
               <li>ESLint and a production build</li>
               <li>GitHub Actions runs all three; Vercel deploys when they pass</li>
               {data && <li>Overview just answered in <b className="num">{data.query_ms}&nbsp;ms</b> (4 queries in parallel)</li>}

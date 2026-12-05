@@ -1,20 +1,22 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { NavLink, Route, Routes } from 'react-router-dom';
+import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { BarChart3, BellRing, Route as RouteIcon, Car, PanelLeftClose, PanelLeftOpen, Wrench } from 'lucide-react';
 import TopBar from './components/TopBar.jsx';
 import AndonStrip from './components/AndonStrip.jsx';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAlerts } from './api.js';
+import { loaders, prefetchRoute, preloadAllWhenIdle } from './pages.js';
 
 // Each page is its own chunk, so the first load only downloads what it shows
-const LivePage = lazy(() => import('./pages/LivePage.jsx'));
-const OverviewPage = lazy(() => import('./pages/OverviewPage.jsx'));
-const AlertsPage = lazy(() => import('./pages/AlertsPage.jsx'));
-const TripsPage = lazy(() => import('./pages/TripsPage.jsx'));
-const TripPage = lazy(() => import('./pages/TripPage.jsx'));
-const VehiclesPage = lazy(() => import('./pages/VehiclesPage.jsx'));
-const VehiclePage = lazy(() => import('./pages/VehiclePage.jsx'));
-const AskPage = lazy(() => import('./pages/AskPage.jsx'));
-const BuiltPage = lazy(() => import('./pages/BuiltPage.jsx'));
+const LivePage = lazy(loaders.live);
+const OverviewPage = lazy(loaders.overview);
+const AlertsPage = lazy(loaders.alerts);
+const TripsPage = lazy(loaders.trips);
+const TripPage = lazy(loaders.trip);
+const VehiclesPage = lazy(loaders.vehicles);
+const VehiclePage = lazy(loaders.vehicle);
+const AskPage = lazy(loaders.ask);
+const BuiltPage = lazy(loaders.built);
 
 // Custom glyphs for the two screens that are FleetPulse's own: the andon lights and the query prompt
 function AndonIcon({ size = 17 }) {
@@ -73,6 +75,9 @@ function useAutoOpen(collapsed) {
 
 function Rail({ collapsed, onToggle }) {
   const { data } = useAlerts('open');
+  const qc = useQueryClient();
+  // start loading a page's code and data as soon as the pointer or focus reaches its menu item
+  const warm = (to) => () => prefetchRoute(qc, to);
   const auto = useAutoOpen(collapsed);
   const toggle = () => { if (!collapsed) auto.hold(); onToggle(); };
   return (
@@ -87,7 +92,8 @@ function Rail({ collapsed, onToggle }) {
       </NavLink>
       <nav className="nav" aria-label="Main">
         {NAV.map(({ to, label, short, icon: Icon, end, count }) => (
-          <NavLink key={to} to={to} end={end} className={({ isActive }) => (isActive ? 'active' : undefined)}>
+          <NavLink key={to} to={to} end={end} className={({ isActive }) => (isActive ? 'active' : undefined)}
+            onPointerEnter={warm(to)} onFocus={warm(to)} onTouchStart={warm(to)}>
             <Icon size={17} strokeWidth={1.6} aria-hidden="true" />
             <span className="label">{label}</span>
             <span className="short" aria-hidden="true">{short}</span>
@@ -120,6 +126,12 @@ function PageFallback() {
 
 export default function App() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  useEffect(() => { preloadAllWhenIdle(); }, []);
+  // Live is mounted on first visit and then kept (hidden elsewhere), so the map isn't rebuilt each time
+  const { pathname } = useLocation();
+  const onLive = pathname === '/';
+  const [liveKept, setLiveKept] = useState(onLive);
+  if (onLive && !liveKept) setLiveKept(true);
   const toggle = () => setCollapsed((c) => {
     try { localStorage.setItem(RAIL_KEY, c ? 'open' : 'collapsed'); } catch { /* storage blocked: keep it for this visit */ }
     return !c;
@@ -131,9 +143,14 @@ export default function App() {
       <TopBar />
       <AndonStrip />
       <main className="main" id="main">
+        {liveKept && (
+          <div className="live-keep" hidden={!onLive}>
+            <Suspense fallback={<PageFallback />}><LivePage active={onLive} /></Suspense>
+          </div>
+        )}
         <Suspense fallback={<PageFallback />}>
           <Routes>
-            <Route path="/" element={<LivePage />} />
+            <Route path="/" element={null} />
             <Route path="/overview" element={<OverviewPage />} />
             <Route path="/alerts" element={<AlertsPage />} />
             <Route path="/trips" element={<TripsPage />} />

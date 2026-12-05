@@ -72,7 +72,7 @@ npm install
 cp .env.example .env          # point DATABASE_URL and CLICKHOUSE_URL at your servers
 npm run setup-db              # creates tables, loads data/ into both databases (~30 s)
 npm run dev                   # API on :3001, website on http://localhost:5173
-npm test                      # 36 tests (SQL guard, API routes, live rule state, replay position, AI fallback and timeouts)
+npm test                      # 37 tests (SQL guard, API routes, live rule state, replay position, caching, AI fallback and timeouts)
 ```
 
 To rebuild the data from the original dataset: download the weekly CSVs from [github.com/gsoh/VED](https://github.com/gsoh/VED), then run `python data-prep/prepare.py <csv-folder> <xlsx-folder>`.

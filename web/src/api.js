@@ -34,17 +34,22 @@ export const useLive = () => {
 
 export const useAlerts = (status = 'open') => {
   const q = overrideQuery(useRuleOverrides());
-  return useQuery({ queryKey: ['alerts', status, q], queryFn: () => api(withRules(`/alerts?status=${status}`, q)), staleTime: 30_000 });
+  return useQuery(alertsQuery(status, q));
 };
-export const useOverview = () => useQuery({ queryKey: ['overview'], queryFn: () => api('/overview'), staleTime: 5 * 60_000 });
-export const useVehicles = () => useQuery({ queryKey: ['vehicles'], queryFn: () => api('/vehicles'), staleTime: 5 * 60_000 });
+// The 2017 history never changes, so it is fetched once per visit (and kept at the CDN edge)
+export const overviewQuery = { queryKey: ['overview'], queryFn: () => api('/overview'), staleTime: Infinity };
+export const vehiclesQuery = { queryKey: ['vehicles'], queryFn: () => api('/vehicles'), staleTime: Infinity };
+export const tripsQuery = (q) => ({ queryKey: ['trips', q], queryFn: () => api(withRules('/trips', q)), staleTime: Infinity });
+export const alertsQuery = (status, q) => ({ queryKey: ['alerts', status, q], queryFn: () => api(withRules(`/alerts?status=${status}`, q)), staleTime: 30_000 });
+export const useOverview = () => useQuery(overviewQuery);
+export const useVehicles = () => useQuery(vehiclesQuery);
 export const useVehicle = (id) => {
   const q = overrideQuery(useRuleOverrides());
-  return useQuery({ queryKey: ['vehicle', id, q], queryFn: () => api(withRules(`/vehicles/${id}`, q)), enabled: id != null });
+  return useQuery({ queryKey: ['vehicle', id, q], queryFn: () => api(withRules(`/vehicles/${id}`, q)), enabled: id != null, staleTime: Infinity });
 };
 export const useTrips = () => {
   const q = overrideQuery(useRuleOverrides());
-  return useQuery({ queryKey: ['trips', q], queryFn: () => api(withRules('/trips', q)), staleTime: 60_000 });
+  return useQuery(tripsQuery(q));
 };
 export const useTrip = (vehId, trip) => {
   const q = overrideQuery(useRuleOverrides());

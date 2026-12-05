@@ -31,6 +31,17 @@ export function createApp({ ch, pg, env = process.env, now = Date.now, limits = 
     res.status(chOk && pgOk ? 200 : 503).json({ clickhouse: chOk, postgres: pgOk, ai: env.GEMINI_API_KEY ? 'gemini' : 'demo' });
   });
 
+  // The 2017 history never changes, so these answers can be kept at Vercel's edge: repeat visits are
+  // served from the CDN without waking a function or the database (stale copies refresh in the background).
+  // Alerts, rules and live positions stay uncached because visitors change them or they move every second.
+  const HISTORY = /^\/(overview|vehicles(\/\d+)?|trips(\/\d+\/\d+)?)$/;
+  app.use('/api', (req, res, next) => {
+    if (req.method === 'GET' && HISTORY.test(req.path)) {
+      res.set('Cache-Control', 'public, max-age=300, s-maxage=86400, stale-while-revalidate=604800');
+    }
+    next();
+  });
+
   app.use('/api', liveRoutes({ ch, pg, now }));
   app.use('/api', fleetRoutes({ ch, pg }));
   app.use('/api', tripRoutes({ ch, pg }));
