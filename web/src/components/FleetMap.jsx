@@ -51,7 +51,13 @@ function ZoomGuard() {
 function FlyTo({ target }) {
   const map = useMap();
   useEffect(() => {
-    if (target) map.flyTo(target, Math.max(map.getZoom(), 14), { duration: 0.6 });
+    if (!target) return;
+    // The Live page is kept (hidden) while you're elsewhere; when it reappears Leaflet may still hold a
+    // zero size, and flying with it produces NaN coordinates. Re-measure first, and skip if still hidden.
+    map.invalidateSize({ animate: false });
+    const { x, y } = map.getSize();
+    if (!x || !y) return;
+    map.flyTo(target, Math.max(map.getZoom(), 14), { duration: 0.6 });
   }, [map, target?.[0], target?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
@@ -112,7 +118,45 @@ function FitFleetButton({ vehicles }) {
   );
 }
 
+// The callout beside the selected vehicle: an ordinary React element positioned over the map
+// (not a Leaflet tooltip, which swallows clicks and loses its place when the map is hidden and shown).
+// It follows the vehicle as it glides, and flips to the left near the right edge.
+function CalloutOverlay({ lat, lon, children }) {
+  const map = useMap();
+  const ref = useRef(null);
+  const [view, setView] = useState({ pt: null, glide: false });
+  useEffect(() => {
+    const place = (glide) => () => {
+      const size = map.getSize();
+      if (!size.x || !size.y) return; // hidden: nothing to place against
+      setView({ pt: map.latLngToContainerPoint([lat, lon]), size, glide });
+    };
+    const now = place(false);
+    place(true)();
+    map.on('move zoom viewreset resize', now);
+    return () => map.off('move zoom viewreset resize', now);
+  }, [map, lat, lon]);
+  // keep presses inside the callout from dragging or zooming the map (clicks still reach React)
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const stop = (e) => e.stopPropagation();
+    const types = ['mousedown', 'pointerdown', 'touchstart', 'dblclick', 'wheel'];
+    types.forEach((t) => el.addEventListener(t, stop));
+    return () => types.forEach((t) => el.removeEventListener(t, stop));
+  }, []);
+  const { pt, size, glide } = view;
+  const left = pt && size && pt.x + 290 > size.x;
+  return (
+    <div ref={ref} className={`map-callout${glide ? ' glide' : ''}${left ? ' left' : ''}`}
+      style={pt ? { transform: `translate(${Math.round(left ? pt.x - 22 : pt.x + 22)}px, ${Math.round(pt.y)}px)` } : { visibility: 'hidden' }}>
+      {children}
+    </div>
+  );
+}
+
 export function LiveMap({ vehicles, selectedId, onSelect, flyTarget, callout }) {
+  const selected = vehicles.find((v) => v.veh_id === selectedId);
   return (
     <MapContainer center={ANN_ARBOR} zoom={12} className="map" preferCanvas={false} aria-label="Live map of vehicles">
       <KeepSized />
@@ -132,13 +176,10 @@ export function LiveMap({ vehicles, selectedId, onSelect, flyTarget, callout }) 
             keyboard={false}
             title={v.name}
             zIndexOffset={sel ? 1000 : v.rule_state === 'now' ? 500 : v.rule_state ? 400 : 0}
-          >
-            {sel && callout && (
-              <Tooltip permanent interactive direction="right" offset={[16, 0]} className="callout" opacity={1}>{callout}</Tooltip>
-            )}
-          </Marker>
+          />
         );
       })}
+      {selected && callout && <CalloutOverlay lat={selected.lat} lon={selected.lon}>{callout}</CalloutOverlay>}
     </MapContainer>
   );
 }

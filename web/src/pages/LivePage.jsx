@@ -15,7 +15,7 @@ const HAS_BATTERY = new Set(['HEV', 'PHEV', 'EV']);
 // The callout beside the selected vehicle on the map
 function Callout({ v, onClose }) {
   return (
-    <div className="callout-body" aria-label={`${v.name} details`}>
+    <div className="callout-body" role="dialog" aria-label={`${v.name} details`}>
       <div className="callout-head">
         <b>{v.name}</b>
         <span className="muted small">{v.powertrain} · trip <span className="num">{v.trip}</span></span>
@@ -51,6 +51,12 @@ function Row({ v, selected, onSelect, showRules }) {
           <span className="vrow-state">{STATUS_LABEL[v.status]} · <span className="num">{v.speed_kmh}&nbsp;km/h</span></span>
         </span>
       </button>
+      {selected && (
+        <div className="vrow-actions">
+          <Link to={`/trips/${v.veh_id}/${v.trip}`} state={{ from: `/?v=${v.veh_id}`, label: 'Live' }}>Replay this trip <ArrowRight size={13} aria-hidden="true" /></Link>
+          <Link to={`/vehicles/${v.veh_id}`}>History</Link>
+        </div>
+      )}
     </li>
   );
 }

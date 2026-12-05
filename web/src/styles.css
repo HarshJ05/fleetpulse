@@ -455,12 +455,15 @@ kbd { padding: 0 4px; border: 1px solid var(--line-strong); border-bottom-width:
 .glyph { flex: none; overflow: visible; }
 .map-error { position: absolute; z-index: 700; top: 12px; left: 60px; right: 12px; }
 
-/* the callout beside the selected vehicle */
-.leaflet-tooltip.callout {
-  padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); color: var(--ink);
-  box-shadow: var(--shadow-pop); white-space: normal; font-family: var(--font); font-size: var(--t-sm);
+/* the callout beside the selected vehicle: positioned over the map, follows the vehicle */
+.map-callout {
+  position: absolute; left: 0; top: 0; z-index: 650; margin-top: -40px;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--radius);
+  box-shadow: var(--shadow-pop); font-size: var(--t-sm); will-change: transform;
 }
-.leaflet-tooltip.callout::before { border-right-color: var(--line-strong); }
+.map-callout.glide { transition: transform 1.9s linear; }
+.map-callout.left { translate: -100% 0; }
+.zooming .map-callout { transition: none; }
 .callout-body { width: 248px; padding: 10px 12px; display: grid; gap: 4px; }
 .callout-head { display: grid; grid-template-columns: 1fr auto; column-gap: 6px; align-items: center; }
 .callout-head b { font-size: var(--t-md); }
@@ -715,7 +718,7 @@ pre.sql { background: var(--panel-2); border: 1px solid var(--line); border-radi
   .live-panel { border-left: 0; border-top: 1px solid var(--line); }
   .plist { overflow: visible; }
   .legend { top: 10px; bottom: auto; left: auto; right: 10px; flex-direction: column; align-items: flex-start; gap: 4px; padding: 6px 8px; font-size: var(--t-xs); }
-  .leaflet-tooltip.callout { display: none; }
+  .map-callout { display: none; }
 
   .page { padding: 16px 14px 28px; }
   .page.flush > .page-head { padding: 16px 14px 12px; }
@@ -742,3 +745,10 @@ pre.sql { background: var(--panel-2); border: 1px solid var(--line); border-radi
 @media (max-width: 900px) { .wordmark, .crumb-sep { display: none; } }
 .live-keep { height: 100%; }
 .live-keep[hidden] { display: none; }
+
+/* on phones the map callout is hidden, so the selected row carries its links */
+.vrow-actions { display: none; }
+@media (max-width: 900px) {
+  .vrow-actions { display: flex; gap: 18px; padding: 0 16px 12px 44px; background: var(--row-sel); border-bottom: 1px solid var(--line); }
+  .vrow-actions a { font-weight: 600; font-size: var(--t-sm); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
+}
